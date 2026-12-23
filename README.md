@@ -67,6 +67,15 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 - エンディングでは、ナレーションのあとに1ぴきずつ鳴いて「ばいばい」
 - 口の開きは `cries.json` の折れ線に合わせて動く。なき声のファイルがないときは、鳴かずに前と同じ流れになる
 
+## 「ほんもの」の映像
+
+だい1わのティラノサウルスは、ナレーションのあとに、本物らしい姿の映像（6.8秒、音つき）がはさまります。まるい窓がひらいて映像になり、「ほんものは、こんな すがた！」の文字と声が出ます。窓がとじると、かわいい場面の続きにもどります。
+
+- 映像は `public/real/trex.mp4`（1920x1080、30fps）。作り方は `experiments/realistic-trex/v3/main.js` のはじめに書いてある。描くのに時間がかかるので、できた MP4 は git の外にも保存しておく
+- はさむ映像は `src/data/<回>.ts` の恐竜の `real` に書く（`file` は public の中の場所、`seconds` は長さ、`caption` は左上に出す文字、`narration` は文字が出るときに読む文）。シーンは映像の長さだけのびる。ファイルがないときは、はさまずに前と同じ流れになる
+- 声は、ほかのナレーションといっしょに `npm run voice` でできる（ファイルは `<恐竜の id>-real.wav`）。声が長くても映像はのびないので、短い文にする（ティラノサウルスの映像は、4.2秒でほえる）
+- 窓がひらく速さは `src/data/timeline.ts` の `REAL_WIPE`、ひらくまでの間は `REAL_GAP`、声が始まるまでの間は `REAL_VOICE_DELAY`、窓と文字の場所は `src/scenes/RealCut.tsx`、音の大きさは `src/audio.ts` の `REAL_VOLUME`
+
 ## ナレーション（VOICEVOX）
 
 1. [VOICEVOX](https://voicevox.hiroshiba.jp/) を入れて起動する
@@ -75,11 +84,12 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
    - 話者の一覧：`npm run voice -- --list`
    - 話者と速さは `src/data/<回>.ts` の `voice` に書く（クレジットの文字もここ）
    - ためしに別の声で聞く：`npm run voice -- --speaker 8`
+   - 1つだけ作る：`npm run voice -- --only trex-real`（ほかの声はそのまま残る）
 3. 各シーンの長さは、声の長さに合わせて自動で変わる（声がないときは文字数から見積もる）
 
 ナレーションの文章を変えたら、もう一度 `npm run voice`（だい2わ は `npm run voice:2`）を実行してください。シーンの時間を確かめるときは `node scripts/print-timeline.mjs episode2`。
 
-`public/voice/`・`public/cries/`・`public/bgm/`・`public/se/` は git に入れていません。音声となき声は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
+`public/voice/`・`public/cries/`・`public/real/`・`public/bgm/`・`public/se/` は git に入れていません。音声・なき声・「ほんもの」の映像は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
 
 ## BGM・効果音
 

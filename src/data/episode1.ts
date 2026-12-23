@@ -21,6 +21,12 @@ export const episode1: Episode = {
       action: "roar",
       narration:
         "さいしょは ティラノサウルス！ おおきな くちと するどい はで、ガオーッと ほえるよ。きょうりゅうの おうさまなんだ。",
+      real: {
+        file: "real/trex.mp4",
+        seconds: 6.8,
+        caption: "ほんものは、\nこんな すがた！",
+        narration: "ほんものは、こんなすがた！", // 「すがた」の前に空白を入れると、声がそこで切れる
+      },
     },
     {
       id: "triceratops",

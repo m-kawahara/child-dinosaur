@@ -12,6 +12,20 @@ export type DinoEntry = {
   accent: string;
   action: DinoAction;
   narration: string;
+  /** あれば、ナレーションのあとに「ほんもの」の映像をはさむ */
+  real?: RealClip;
+};
+
+/** 紹介の途中にはさむ、本物らしい恐竜の映像 */
+export type RealClip = {
+  /** public の中の動画（1920x1080、30fps）。ファイルがないときは、はさまない */
+  file: string;
+  /** 映像の長さ（秒） */
+  seconds: number;
+  /** 映像の左上に出す文字。\n で行を分ける */
+  caption: string;
+  /** 文字が出るときに読む文 */
+  narration: string;
 };
 
 export type VoiceSettings = {
@@ -55,12 +69,21 @@ export type Episode = {
   ending: { narration: string; title?: string; subtitle?: string };
 };
 
-/** voice/<回>/durations.json のキー（"opening" / 恐竜の id / "bout-<場面>" / "ending"） */
+/** voice/<回>/durations.json のキー（"opening" / 恐竜の id / "<恐竜の id>-real" / "bout-<場面>" / "ending"） */
 export type VoiceDurations = Record<string, number>;
 
 /** 取組の中の1場面。from と voiceStart はシーンの頭から数える */
 export type BeatTiming = {
   beat: BoutBeat;
+  from: number;
+  duration: number;
+  voiceStart: number;
+  voiceFrames: number;
+  hasVoice: boolean;
+};
+
+/** 「ほんもの」の映像の時間。from と voiceStart はシーンの頭から数える */
+export type RealTiming = {
   from: number;
   duration: number;
   voiceStart: number;
@@ -78,6 +101,8 @@ export type SceneTiming = {
   hasVoice: boolean;
   /** 取組のシーン（key が "bout"）だけ。ナレーションは場面ごとにある */
   beats?: BeatTiming[];
+  /** 途中に「ほんもの」の映像をはさむシーンだけ（duration は映像のぶんも入れた長さ） */
+  real?: RealTiming;
 };
 
 /** なき声（cries/cries.json）。seconds は声の長さ、mouth は口の開き（0〜1）の折れ線 [[秒, 開き], ...] */

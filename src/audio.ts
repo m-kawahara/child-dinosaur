@@ -25,3 +25,5 @@ export const CRIES_FILE = "cries/cries.json";
 export const cryFile = (kind: DinoKind) => `cries/${kind}.wav`;
 /** なき声の大きさ（ナレーションは 1）。書き出した動画で、ナレーションより少し大きく聞こえるくらい */
 export const CRY_VOLUME = 0.45;
+/** 「ほんもの」の映像の音の大きさ。ほえる声が、上のなき声と同じくらいに聞こえる */
+export const REAL_VOLUME = 0.55;

@@ -10,3 +10,5 @@ public/se/
 public/models/
 # なき声は npm run cries で作り直せる
 public/cries/
+# 「ほんもの」の映像は experiments/realistic-trex/v3 で作り直せる
+public/real/

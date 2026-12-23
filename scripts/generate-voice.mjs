@@ -4,11 +4,12 @@
 //   話者と速さは src/data/<回>.ts の voice に書く（あとで同じ声で作り直せるように）
 //   話者の一覧:   `npm run voice -- --list`
 //   ためしに別の声で聞く: `npm run voice -- --speaker 8`（<回>.ts は変わらない）
+//   1つだけ作る:  `npm run voice -- --only trex-real`（ほかの声はそのまま残る）
 //   できるのは public/voice/<回>/*.wav と durations.json
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
-const { BOUT_BEATS, boutVoiceKey } = await import("../src/data/timeline.ts");
+const { BOUT_BEATS, boutVoiceKey, realVoiceKey } = await import("../src/data/timeline.ts");
 
 const { values: args } = parseArgs({ options: { episode: { type: "string", default: "episode1" } }, strict: false });
 const episodeId = String(args.episode);
@@ -21,6 +22,7 @@ const { values } = parseArgs({
     speed: { type: "string", default: String(episode.voice.speed) },
     host: { type: "string", default: "http://127.0.0.1:50021" },
     list: { type: "boolean", default: false },
+    only: { type: "string" },
   },
 });
 
@@ -52,16 +54,19 @@ const wavSeconds = (buf) => {
   throw new Error("WAV の data チャンクが見つかりません");
 };
 
-const lines = [
+const allLines = [
   ["opening", episode.opening.narration],
-  ...episode.dinos.map((d) => [d.id, d.narration]),
+  ...episode.dinos.flatMap((d) => [[d.id, d.narration], ...(d.real ? [[realVoiceKey(d.id), d.real.narration]] : [])]),
   ...(episode.bout ? BOUT_BEATS.map((beat) => [boutVoiceKey(beat), episode.bout.lines[beat]]) : []),
   ["ending", episode.ending.narration],
 ];
+const lines = values.only ? allLines.filter(([key]) => key === values.only) : allLines;
 
 const outDir = new URL(`../public/voice/${episodeId}/`, import.meta.url);
+const durationsFile = new URL("durations.json", outDir);
 await mkdir(outDir, { recursive: true });
-const durations = {};
+// --only のときは、ほかの声の長さを残す
+const durations = values.only ? JSON.parse(await readFile(durationsFile, "utf8").catch(() => "{}")) : {};
 
 for (const [key, text] of lines) {
   const q = new URLSearchParams({ text, speaker: values.speaker });
@@ -83,5 +88,10 @@ for (const [key, text] of lines) {
   console.log(`${key.padEnd(14)} ${durations[key]}s  ${text}`);
 }
 
-await writeFile(new URL("durations.json", outDir), JSON.stringify(durations, null, 2) + "\n");
-console.log(`public/voice/${episodeId}/durations.json を書きました`);
+if (lines.length > 0) {
+  await writeFile(durationsFile, JSON.stringify(durations, null, 2) + "\n");
+  console.log(`public/voice/${episodeId}/durations.json を書きました`);
+} else {
+  console.error(`--only には ${allLines.map(([key]) => key).join(" / ")} のどれかを書いてください。`);
+  process.exitCode = 1;
+}
