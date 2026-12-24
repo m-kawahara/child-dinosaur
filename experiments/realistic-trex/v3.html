@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Realistic T-Rex v3</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 13px/1.4 system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: auto; max-height: calc(100vh - 28px); object-fit: contain; background: #000; }
+  #status { padding: 4px 8px; height: 20px; white-space: nowrap; overflow: hidden; }
+</style>
+<script type="importmap">{ "imports": { "three": "/three/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="status">準備中…</div>
+<script type="module" src="/v3/main.js"></script>
+</body>
+</html>

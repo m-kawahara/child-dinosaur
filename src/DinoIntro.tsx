@@ -1,12 +1,14 @@
 import React from "react";
 import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useVideoConfig } from "remotion";
-import { BGM_FILE } from "./audio";
+import { BGM_FILE, voiceFile } from "./audio";
+import { realVoiceKey } from "./data/timeline";
 import type { AudioAvailability, Episode, SceneTiming } from "./data/types";
 import { BoutScene } from "./scenes/BoutScene";
 import { DinoScene } from "./scenes/DinoScene";
 import { Ending } from "./scenes/Ending";
 import { Opening } from "./scenes/Opening";
 import { Dino3DScene, has3D } from "./scenes/Dino3DScene";
+import { SceneWithReal } from "./scenes/RealCut";
 
 export type DinoIntroProps = {
   episode: Episode;
@@ -25,10 +27,11 @@ export const DinoIntro: React.FC<DinoIntroProps> = ({ episode, scenes, audio }) 
     .flatMap((s) => [s, ...(s.beats ?? []).map((b) => ({ ...b, from: s.from }))])
     .filter((v) => v.hasVoice)
     .map((v) => [v.from + v.voiceStart, v.from + v.voiceStart + v.voiceFrames] as const);
+  const realRanges = scenes.flatMap((s) => (s.real ? [[s.from + s.real.from, s.from + s.real.from + s.real.duration] as const] : []));
 
-  // ナレーション中はBGMを小さく。最後はフェードアウト
+  // ナレーションと「ほんもの」の映像のあいだはBGMを小さく。最後はフェードアウト
   const bgmVolume = (f: number) => {
-    const duck = Math.max(0, ...voiceRanges.map(([a, b]) => interpolate(f, [a - 10, a, b, b + 15], [0, 1, 1, 0], clamp)));
+    const duck = Math.max(0, ...[...voiceRanges, ...realRanges].map(([a, b]) => interpolate(f, [a - 10, a, b, b + 15], [0, 1, 1, 0], clamp)));
     const fade = interpolate(f, [durationInFrames - 60, durationInFrames], [1, 0], clamp);
     return (BGM_VOLUME + (BGM_DUCKED - BGM_VOLUME) * duck) * fade;
   };
@@ -39,19 +42,25 @@ export const DinoIntro: React.FC<DinoIntroProps> = ({ episode, scenes, audio }) 
         const index = episode.dinos.findIndex((d) => d.id === timing.key);
         const dino = episode.dinos[index];
         const colors = episode.dinos.map((d) => d.color);
+        const scene = (t: SceneTiming) =>
+          t.key === "opening" ? (
+            <Opening episode={episode} timing={t} audio={audio} />
+          ) : t.key === "ending" ? (
+            <Ending episode={episode} timing={t} audio={audio} />
+          ) : t.key === "bout" ? (
+            <BoutScene episode={episode} timing={t} audio={audio} />
+          ) : dino && has3D(dino.kind) ? (
+            <Dino3DScene episodeId={episode.id} dino={dino} timing={t} audio={audio} index={index} colors={colors} />
+          ) : dino ? (
+            <DinoScene episodeId={episode.id} dino={dino} timing={t} audio={audio} index={index} colors={colors} />
+          ) : null;
         return (
           <Sequence key={timing.key} from={timing.from} durationInFrames={timing.duration} name={timing.key}>
-            {timing.key === "opening" ? (
-              <Opening episode={episode} timing={timing} audio={audio} />
-            ) : timing.key === "ending" ? (
-              <Ending episode={episode} timing={timing} audio={audio} />
-            ) : timing.key === "bout" ? (
-              <BoutScene episode={episode} timing={timing} audio={audio} />
-            ) : dino && has3D(dino.kind) ? (
-              <Dino3DScene episodeId={episode.id} dino={dino} timing={timing} audio={audio} index={index} colors={colors} />
-            ) : dino ? (
-              <DinoScene episodeId={episode.id} dino={dino} timing={timing} audio={audio} index={index} colors={colors} />
-            ) : null}
+            {timing.real && dino?.real ? (
+              <SceneWithReal timing={timing} real={timing.real} clip={dino.real} voice={voiceFile(episode.id, realVoiceKey(dino.id))} scene={scene} />
+            ) : (
+              scene(timing)
+            )}
           </Sequence>
         );
       })}

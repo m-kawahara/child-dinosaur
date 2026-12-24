@@ -27,7 +27,10 @@ const loadJson = async <T,>(path: string, fallback: T): Promise<T> => ((await ex
 const calculateMetadata: CalculateMetadataFunction<DinoIntroProps> = async ({ props }) => {
   const durations = await loadJson<VoiceDurations>(voiceDurationsFile(props.episode.id), {});
   const cries = await loadJson<Cries>(CRIES_FILE, {});
-  const { scenes, total } = buildTimeline(props.episode, durations, FPS, cries);
+  const clipFiles = props.episode.dinos.flatMap((d) => (d.real ? [d.real.file] : []));
+  const clipFound = await Promise.all(clipFiles.map(exists));
+  const clips = clipFiles.filter((_, i) => clipFound[i]);
+  const { scenes, total } = buildTimeline(props.episode, durations, FPS, cries, clips);
   const sePaths = [...Object.values(SE_FILES), ...Object.values(ACTION_SE)].filter((p): p is string => p !== undefined);
   const seFound = await Promise.all(sePaths.map(exists));
   return {

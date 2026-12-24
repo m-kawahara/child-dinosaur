@@ -35,10 +35,19 @@ const STAGE_FRAMES_3D: Partial<Record<DinoKind, { enter: number; exit: number }>
 export const stageFrames = (dino: Pick<DinoEntry, "kind">) => STAGE_FRAMES_3D[dino.kind] ?? { enter: ENTER_FRAMES, exit: EXIT_FRAMES };
 const HOLD_AFTER_VOICE = 25;
 
+/** 「ほんもの」の映像の、まるい窓がひらく・とじる長さ。このあいだは、かわいい場面も見えて動いている */
+export const REAL_WIPE = 12;
+/** ナレーションが終わってから、「ほんもの」の窓がひらくまでの間 */
+const REAL_GAP = 6;
+/** 「ほんもの」の映像が始まってから、声を始めるまで。左上の文字が出るのと同じころに聞こえる */
+const REAL_VOICE_DELAY = REAL_WIPE;
+export const realVoiceKey = (dinoId: string) => `${dinoId}-real`;
+
 // 音声がまだ無いときは文字数から長さを見積もる（子ども向けのゆっくりめ）
 const estimateSeconds = (text: string) => Math.max(2.5, text.replace(/\s/g, "").length * 0.17);
 
-export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: number, cries: Cries = {}) => {
+/** clips は、public にある「ほんもの」の映像のファイル */
+export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: number, cries: Cries = {}, clips: string[] = []) => {
   const voice = (key: string, text: string) => {
     const seconds = durations[key];
     return {
@@ -64,8 +73,19 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
     const cry = cries[dino.kind];
     const cryLead = cry ? ACTION_DELAY + Math.ceil(cry.seconds * fps) + CRY_GAP : 0;
     const encore = cry ? ACTION_FRAMES[dino.action] + ENCORE_GAP : 0;
-    const stand = cryLead + Math.max(v.voiceFrames, 4 * fps) + HOLD_AFTER_VOICE + encore;
-    push(dino.id, enter + cryLead, v, enter + stand + exit);
+    const talk = Math.max(v.voiceFrames, 4 * fps);
+    const stand = cryLead + talk + HOLD_AFTER_VOICE + encore;
+    // 「ほんもの」の映像は、ナレーションと2回目のアクションの間にはさむ。シーンは映像の長さだけのびる
+    const clip = dino.real && clips.includes(dino.real.file) ? dino.real : undefined;
+    const realFrom = enter + cryLead + talk + REAL_GAP;
+    const real = clip && {
+      from: realFrom,
+      duration: Math.round(clip.seconds * fps),
+      voiceStart: realFrom + REAL_VOICE_DELAY,
+      ...voice(realVoiceKey(dino.id), clip.narration),
+    };
+    push(dino.id, enter + cryLead, v, enter + stand + exit + (real?.duration ?? 0));
+    if (real) scenes[scenes.length - 1].real = real;
   }
 
   if (episode.bout) {

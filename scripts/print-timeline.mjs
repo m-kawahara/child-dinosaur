@@ -7,9 +7,12 @@ let durations = {};
 try { durations = JSON.parse(await readFile(new URL(`../public/voice/${id}/durations.json`, import.meta.url), "utf8")); } catch {}
 let cries = {};
 try { cries = JSON.parse(await readFile(new URL("../public/cries/cries.json", import.meta.url), "utf8")); } catch {}
-const { scenes, total } = buildTimeline(episode, durations, 30, cries);
+const { existsSync } = await import("node:fs");
+const clips = episode.dinos.flatMap((d) => (d.real ? [d.real.file] : [])).filter((f) => existsSync(new URL(`../public/${f}`, import.meta.url)));
+const { scenes, total } = buildTimeline(episode, durations, 30, cries, clips);
 for (const s of scenes) {
   console.log(s.key.padEnd(14), "from", String(s.from).padStart(5), "dur", s.duration, "voice at", s.voiceStart, s.hasVoice ? "" : "(no voice)");
   for (const b of s.beats ?? []) console.log("  " + b.beat.padEnd(12), "from", String(s.from + b.from).padStart(5), "dur", b.duration, "voice at", b.voiceStart - b.from, b.hasVoice ? "" : "(no voice)");
+  if (s.real) console.log("  " + "real".padEnd(12), "from", String(s.from + s.real.from).padStart(5), "dur", s.real.duration, "voice at", s.real.voiceStart - s.real.from, s.real.hasVoice ? "" : "(no voice)");
 }
 console.log("total", total, "frames =", (total / 30).toFixed(1), "s");

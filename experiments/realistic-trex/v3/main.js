@@ -1,0 +1,239 @@
+// ページの本体。?views=... などで何を描くかを選び、描き終わると out/ に保存する。
+//
+// リアルなティラノサウルス（第3版）の作り方。できた動画は、だい1わの「ほんもの」の映像に使っている。
+//   1. 体を作る        node experiments/realistic-trex/v3/build.mjs        （約30秒。out/realistic-trex-v3/model.*）
+//   2. サーバーを動かす  node experiments/realistic-trex/serve.mjs           （http://localhost:5178）
+//   3. 写真（各1分ほど）
+//      全身  /v3.html?scene=forest&spp=320&w=2560&h=1440&jaw=0.17&views=hero&world=hero,portrait&save=realistic-trex-v3
+//      顔    /v3.html?scene=forest&spp=400&w=2560&h=1440&jaw=0.17&views=portrait&world=portrait,hero&save=realistic-trex-v3-face
+//   4. 動画のコマ（12分ほど。from= と to= で、一部だけ描き直せる）
+//      /v3.html?scene=forest&clip=1&spp=30&w=1920&h=1080
+//   5. 音をつけてまとめる  node experiments/realistic-trex/v3/sound.mjs && node experiments/realistic-trex/v3/encode.mjs
+//   6. だい1わで使う     out/realistic-trex-v3.mp4 を public/real/trex.mp4 にコピーする
+// 形だけ見るとき  /v3.html?views=side,front34,head,mouth　　動きだけ見るとき  /v3.html?scene=forest&clip=sheet&spp=8&w=384&h=216&cols=6
+import * as THREE from "three";
+import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
+import { Engine } from "./engine.js";
+import { applyPose, restBall } from "./rig.js";
+import { COMMON, plainVert } from "./shaders.js";
+import { noiseTexture, pebbleTexture, wrinkleTexture } from "./textures.js";
+import { loadTrex } from "./trex.js";
+import { buildWorld } from "./world.js";
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+const status = (s) => {
+  document.getElementById("status").textContent = s;
+  document.title = s;
+};
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+async function save(canvas, name, type = "image/png") {
+  const blob = await new Promise((r) => canvas.toBlob(r, type, 0.97));
+  await fetch(`/save?name=${name}`, { method: "POST", body: blob, headers: { "content-type": type } });
+}
+
+const deg = Math.PI / 180;
+/** 太陽の方角（0 が恐竜の正面、90 が手前の横）と高さから、向きを作る */
+const sunAt = (az, el) => V(Math.cos(el * deg) * Math.cos(az * deg), Math.sin(el * deg), Math.cos(el * deg) * Math.sin(az * deg));
+
+const LIGHTS = {
+  // 形を見るための、明るい光
+  studio: { sunDir: V(0.55, 0.75, 0.6), sunColor: V(3.4, 3.2, 2.9), zenith: V(0.42, 0.5, 0.62), horizon: V(0.8, 0.82, 0.84), glow: V(0, 0, 0), ground: V(0.32, 0.3, 0.28), fogColor: V(0.7, 0.72, 0.74), fog: [0.0005, 0.1, 0] },
+  // 朝の森：低い太陽が、前のほうの横からさす
+  morning: { sunDir: sunAt(150, 40), sunColor: V(11.5, 9.6, 7.2), zenith: V(0.26, 0.38, 0.58), horizon: V(0.72, 0.78, 0.78), glow: V(1.5, 1.15, 0.7), ground: V(0.085, 0.07, 0.046), fogColor: V(0.11, 0.13, 0.135), fog: [0.0055, 0.04, 0.05], canopy: [0.94, 0.97] },
+};
+
+const VIEWS = {
+  side: { pos: [-1.2, 2.3, 26], target: [-1.2, 2.05, 0], fov: 14.5 },
+  front34: { pos: [13, 2.0, 11.5], target: [0.4, 2.15, 0], fov: 21 },
+  front: { pos: [19, 2.1, 0.01], target: [0, 2.2, 0], fov: 15 },
+  rear34: { pos: [-13, 3.2, 14], target: [-1.6, 2.0, 0], fov: 22 },
+  top: { pos: [-1.2, 26, 0.02], target: [-1.2, 0, 0], fov: 14.5 },
+  low: { pos: [6.2, 1.0, 5.4], target: [1.3, 2.5, 0], fov: 34 },
+  head: { pos: [4.2, 3.95, 6.2], target: [3.95, 3.88, 0], fov: 15.5 },
+  head34: { pos: [8.6, 3.6, 3.3], target: [3.95, 3.86, 0], fov: 17 },
+  headFront: { pos: [11, 3.7, 0.01], target: [3.9, 3.85, 0], fov: 12.5 },
+  mouth: { pos: [6.6, 3.55, 2.6], target: [4.1, 3.72, 0.05], fov: 22 },
+  foot: { pos: [3.6, 0.9, 3.2], target: [0.5, 0.35, 0.3], fov: 24 },
+  arm: { pos: [4.6, 2.2, 3.6], target: [2.35, 2.2, 0.4], fov: 22 },
+};
+
+/** 森の中でとる写真。aperture はレンズの半径、focus はピントの距離（書かなければ target まで） */
+const SHOTS = {
+  hero: { pos: [11.3, 1.25, 9.5], target: [0.35, 2.3, 0], fov: 29, focus: 12.2, aperture: 0.075, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+  portrait: { pos: [12.6, 2.5, 7.4], target: [3.86, 3.41, 0.12], fov: 10.6, focus: 10.75, aperture: 0.065 },
+};
+/** 森を作るための、カメラの向きと写る幅 */
+const shotView = ({ pos, target, fov, front, logs, gap }) => {
+  const dx = target[0] - pos[0], dz = target[2] - pos[2];
+  return { pos: [pos[0], pos[2]], dir: Math.atan2(dz, dx), half: Math.atan(Math.tan((fov / 2) * deg) * (16 / 9)) + 0.03, near: Math.hypot(pos[0], pos[2]) + 2, front, logs, gap };
+};
+
+/** 動画のカメラが動く範囲を、ぜんぶ含む幅で森を作る */
+const CLIP_VIEW = { pos: [10.6, 8.6], dir: Math.atan2(-8.6, -9.6), half: 0.68, near: 15.5, trees: 96, gap: 9, front: [[-0.5, 5.0, 0.8], [-0.36, 6.2, 0.6], [0.46, 5.6, 0.8], [0.62, 4.6, 0.9], [-0.7, 6.8, 0.9]], logs: [[-0.42, 2.0, 6, 0.3, 0.5]] };
+
+/** 写真のポーズ：右足をふみ出して、顔を少しこちらへ向ける */
+const photoPose = (trex, look = 1) => {
+  const R = restBall(trex, "R"), L = restBall(trex, "L");
+  return {
+    hips: { y: -0.05, pitch: 0.02, roll: 0.02 },
+    legs: { L: { ball: [L[0] + 0.62, L[1]], met: 0.12 }, R: { ball: [R[0] - 0.58, R[1] + 0.04], met: -0.36, toe: 0.02 } },
+    spine: [[0, -0.03 * look], [0.01, -0.05 * look]],
+    neck: [[-0.1, -0.08 * look], [-0.1, -0.1 * look], [-0.03, -0.09 * look]],
+    head: [0.02, -0.12 * look, 0.05 * look],
+    tail: [[0, 0.03], [0, 0.05], [0.01, 0.07], [0.02, 0.08], [0.02, 0.08], [0.02, 0.06]],
+    arms: { R: [0.1, 0.1, 0], L: [-0.1, 0, 0.1] },
+  };
+};
+
+/** 形を見るための、方眼の入った平らな地面 */
+function plainFloor(engine) {
+  const g = new THREE.CircleGeometry(60, 64).rotateX(-Math.PI / 2);
+  g.setAttribute("aColor", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(0.6), 4));
+  return new THREE.Mesh(g, new THREE.ShaderMaterial({
+    vertexShader: plainVert,
+    uniforms: engine.u,
+    fragmentShader: `${COMMON}
+    varying vec3 vW, vN;
+    void main() {
+      vec3 N = vec3(0.0, 1.0, 0.0);
+      vec3 grid = vec3(smoothstep(0.02, 0.0, min(abs(fract(vW.x + 0.5) - 0.5), abs(fract(vW.z + 0.5) - 0.5))));
+      vec3 a = uGroundAlbedo * (1.0 - 0.25 * grid);
+      vec3 c = a / PI * (uSunColor * uSunDir.y * lookup(uSunMap, uSunMat, vW + N * uBias.x) + uEnvColor * max(uEnvDir.y, 0.0) * lookup(uEnvMap, uEnvMat, vW + N * uBias.y));
+      gl_FragColor = vec4(haze(c, vW), 1.0);
+    }`,
+  }));
+}
+
+/** 映りこみ用の、空・木立ち・地面 */
+const cubeMaterial = (engine) => {
+  const { uCube, ...uniforms } = engine.u;
+  void uCube;
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms,
+    vertexShader: `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `${COMMON.replace(/uniform samplerCube uCube;.*/, "")}
+    varying vec3 vDir;
+    void main() {
+      vec3 d = normalize(vDir);
+      vec3 c = d.y > 0.0 ? skyColor(d) : uGroundAlbedo / PI * (uSunColor * uSunMean.y * 0.7 + uSkyIrr);
+      float a = atan(d.z, d.x);
+      float trees = 0.1 + 0.05 * sin(a * 7.0) + 0.03 * sin(a * 23.0 + 1.0);
+      c = mix(c, vec3(0.03, 0.035, 0.03) + 0.1 * uHorizon, smoothstep(trees + 0.03, trees - 0.03, d.y) * smoothstep(-0.02, 0.02, d.y));
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+  });
+};
+
+const FOREST_LOOK = () => ({ exposure: num("exposure", 2.6), contrast: num("contrast", 1.75), saturation: num("sat", 1.15), levels: [0.012, 0.8], bloom: 0.1, vignette: 0.3 });
+
+/** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる */
+async function renderClip(engine, trex, canvas) {
+  const W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * SECONDS);
+  const sheet = q.get("clip") === "sheet";
+  const frames = sheet ? (q.get("frames") ?? "0,12,24,36,48,60,72,84,96,108,118,124,130,140,156,172,184,200").split(",").map(Number) : Array.from({ length: num("to", total) - num("from", 0) }, (_, i) => i + num("from", 0));
+  const cols = sheet ? num("cols", 3) : 1;
+  engine.renderer.setSize(W * cols, H * (sheet ? Math.ceil(frames.length / cols) : 1), false);
+  engine.resize(W, H);
+  const eye = V(0, 0, 0), t0 = performance.now();
+  let saving = Promise.resolve();
+  const put = (t) => {
+    const { x, pose } = clipPose(trex, t);
+    trex.group.position.x = x;
+    applyPose(trex, pose);
+    return x;
+  };
+  for (let i = 0; i < frames.length; i++) {
+    const t = frames[i] / FPS;
+    const x = put(t + 0.25 / FPS);
+    trex.group.updateMatrixWorld(true);
+    trex.eyes[0].getWorldPosition(eye);
+    const cam = clipCamera(t);
+    // ピントは目に。影の計算は、体のまわりだけ細かく
+    const p = V(...cam.pos), axis = V(...cam.target).sub(p).normalize();
+    cam.focus = eye.clone().sub(p).dot(axis) + 0.35;
+    engine.focus = { center: V(x - 0.8, 1.9, 0), radius: 7.8, depth: 40 };
+    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (0.5 * s) / FPS), syncEvery: 8 });
+    engine.output(FOREST_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
+    if (!sheet) {
+      await saving; // 前のコマの保存を待つあいだに、このコマを描いておく
+      saving = save(canvas, `v3-f${String(frames[i]).padStart(4, "0")}`, "image/jpeg");
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    status(`${i + 1}/${frames.length} コマ（${((performance.now() - t0) / 1000).toFixed(0)} 秒）`);
+  }
+  await saving;
+  if (sheet) await save(canvas, q.get("save") ?? "v3-clip");
+  status(`できました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）`);
+}
+
+async function main() {
+  const canvas = document.getElementById("c");
+  status("模様を作っています…");
+  await new Promise((r) => setTimeout(r, 0));
+  const engine = new Engine(canvas, num("shadow", 2048));
+  const tex = { pebble: pebbleTexture(1024, 40, 7), wrinkle: wrinkleTexture(1024, 7, 21), noise: noiseTexture(512, 3) };
+  const trex = await loadTrex(engine, tex, "/model/");
+  window.__t = { engine, trex, THREE };
+
+  const spp = num("spp", 48);
+  engine.u.uClay.value = num("clay", 0);
+  const forest = q.get("scene") === "forest";
+  const light = LIGHTS[forest ? "morning" : "studio"];
+  if (q.has("sun")) light.sunDir = V(...q.get("sun").split(",").map(Number));
+  engine.setLight(light);
+  engine.u.uFog.value.set(...light.fog, 0.5);
+  engine.u.uGobo.value = tex.noise;
+  engine.u.uGap.value = num("gap", 0.46);
+  engine.u.uGoboShift.value.set(...(q.get("shift") ?? "8,0").split(",").map(Number));
+  engine.u.uCanopy.value.set(...(light.canopy ?? [0, 0]));
+  if (forest) {
+    status("森を作っています…");
+    await new Promise((r) => setTimeout(r, 0));
+    const R = restBall(trex, "R"), L = restBall(trex, "L");
+    if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + R[0], s.tag === "R" ? 0.42 : -0.42]) });
+    else {
+      // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる
+      const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
+      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: [[L[0] + 0.62, -0.42], [R[0] - 0.58, 0.42]] });
+    }
+  } else engine.scene.add(plainFloor(engine));
+  engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
+
+  if (q.has("clip")) return renderClip(engine, trex, canvas);
+  let pose = { jaw: num("jaw", 0.13) };
+  if (forest) pose = { ...photoPose(trex, num("look", 1)), ...pose };
+  else if (q.get("pose") !== "rest") {
+    const R = restBall(trex, "R"), L = restBall(trex, "L");
+    pose.legs = { R: { ball: [R[0] + 0.42, R[1]], met: 0.05 }, L: { ball: [L[0] - 0.42, L[1] + 0.02], met: -0.22, toe: 0.02 } };
+    pose.hips = { y: -0.03 };
+  }
+  applyPose(trex, pose);
+
+  const names = (q.get("views") ?? "side,front34,front,rear34,head,head34").split(",");
+  const W = num("w", 960), H = num("h", 540), cols = Math.min(num("cols", 2), names.length), rows = Math.ceil(names.length / cols);
+  engine.renderer.setSize(W * cols, H * rows, false);
+  engine.resize(W, H);
+  const t0 = performance.now();
+  for (let i = 0; i < names.length; i++) {
+    // 「hero@95@32」のように書くと、太陽の方角と高さを変えて描く
+    const [name, az, el, sx, sz] = names[i].split("@"); // 4つ目と5つ目は、木もれ日の模様をずらす量
+    if (sz) engine.u.uGoboShift.value.set(Number(sx), Number(sz));
+    const view = { ...(SHOTS[name] ?? VIEWS[name]) };
+    if (az) engine.setLight({ ...light, sunDir: sunAt(Number(az), Number(el)) });
+    for (const k of ["pos", "target"]) if (q.has(k)) view[k] = q.get(k).split(",").map(Number);
+    for (const k of ["fov", "focus", "aperture"]) if (q.has(k)) view[k] = num(k);
+    const near = /^(head|mouth|foot|arm|portrait)/.test(names[i]);
+    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
+    await engine.render(view, { passes: spp, sunSize: 0.03, onProgress: (a, b) => status(`${names[i]} ${a}/${b}`) });
+    engine.output(forest ? FOREST_LOOK() : { exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 }, [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
+  }
+  await save(canvas, q.get("save") ?? "v3-sheet");
+  status(`できました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）`);
+}
+main().catch((e) => {
+  console.error(e);
+  status(`エラー: ${e.message}`);
+});
