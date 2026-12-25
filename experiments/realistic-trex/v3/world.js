@@ -241,7 +241,7 @@ ${COMMON}
 varying vec3 vW, vN;
 uniform sampler2D uPebble;
 uniform sampler2D uWrinkle;
-uniform vec4 uFeet[2];
+uniform vec4 uFeet[4];
 ${GLOOM}
 void main() {
   vec2 p = vW.xz;
@@ -251,7 +251,7 @@ void main() {
   float damp = smoothstep(0.56, 0.42, n1.b * 0.55 + n2.g * 0.45);
   // 足のまわりの土は、ふみかためられて暗い
   float foot = 0.0;
-  for (int i = 0; i < 2; i++) foot = max(foot, uFeet[i].w * smoothstep(0.62, 0.22, length((p - uFeet[i].xy) * vec2(0.78, 1.15))));
+  for (int i = 0; i < 4; i++) foot = max(foot, uFeet[i].w * smoothstep(0.62, 0.22, length((p - uFeet[i].xy) * vec2(0.78, 1.15))));
   vec2 g = (clod.rg - 0.5) * 4.0 * 0.3 * (1.0 - 0.6 * moss) + (grit.rg - 0.5) * 4.0 * 0.38 + (crack.rg - 0.5) * 4.0 * 0.26 * (1.0 - moss) + (n3.rg - 0.5) * 0.9;
   vec3 N = normalize(normalize(vN) - vec3(g.x, 0.0, g.y));
   vec3 V = normalize(uCam - vW);
@@ -369,7 +369,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     for (let i = 0; i < nr.count; i++) if (nr.getY(i) < 0) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: plainVert, fragmentShader: groundFrag, side: THREE.DoubleSide,
-      uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uFeet: { value: [0, 1].map((i) => new THREE.Vector4(...(feet[i] ?? [0, 0]), 0, feet[i] ? 1 : 0)) } },
+      uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uFeet: { value: [0, 1, 2, 3].map((i) => new THREE.Vector4(...(feet[i] ?? [0, 0]), 0, feet[i] ? 1 : 0)) } },
     }));
     mesh.frustumCulled = false;
     group.add(mesh);

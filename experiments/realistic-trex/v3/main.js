@@ -10,11 +10,13 @@
 //      /v3.html?scene=forest&clip=1&spp=30&w=1920&h=1080
 //   5. 音をつけてまとめる  node experiments/realistic-trex/v3/sound.mjs && node experiments/realistic-trex/v3/encode.mjs
 //   6. だい1わで使う     out/realistic-trex-v3.mp4 を public/real/trex.mp4 にコピーする
+// ほかの恐竜（いまはトリケラトプスの写真だけ）は、build.mjs に --dino=triceratops、ページに dino=triceratops をつける
+//      /v3.html?dino=triceratops&scene=forest&spp=320&w=2560&h=1440&views=hero&save=realistic-triceratops
 // 形だけ見るとき  /v3.html?views=side,front34,head,mouth　　動きだけ見るとき  /v3.html?scene=forest&clip=sheet&spp=8&w=384&h=216&cols=6
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
 import { Engine } from "./engine.js";
-import { applyPose, restBall } from "./rig.js";
+import { applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
 import { noiseTexture, pebbleTexture, wrinkleTexture } from "./textures.js";
 import { loadTrex } from "./trex.js";
@@ -59,10 +61,31 @@ const VIEWS = {
   arm: { pos: [4.6, 2.2, 3.6], target: [2.35, 2.2, 0.4], fov: 22 },
 };
 
+/** ティラノとちがうカメラを使う恐竜 */
+const DINO_VIEWS = {
+  triceratops: {
+    side: { pos: [0.5, 1.7, 26], target: [0.5, 1.65, 0], fov: 11.5 },
+    front34: { pos: [11, 1.7, 9.5], target: [1.0, 1.6, 0], fov: 20 },
+    front: { pos: [19, 1.9, 0.01], target: [0, 1.75, 0], fov: 12 },
+    rear34: { pos: [-10, 3.2, 12], target: [0.2, 1.5, 0], fov: 20 },
+    top: { pos: [0.5, 26, 0.02], target: [0.5, 0, 0], fov: 12 },
+    head: { pos: [3.8, 2.4, 9], target: [3.4, 2.25, 0], fov: 17 },
+    head34: { pos: [9, 2.3, 5.2], target: [3.4, 2.2, 0], fov: 18 },
+    headFront: { pos: [12, 2.3, 0.01], target: [3.4, 2.3, 0], fov: 15 },
+    eye: { pos: [5.6, 2.35, 3.4], target: [3.55, 2.1, 0.25], fov: 15 },
+    foot: { pos: [4.2, 0.9, 4.2], target: [1.2, 0.5, 0.5], fov: 28 },
+  },
+};
 /** 森の中でとる写真。aperture はレンズの半径、focus はピントの距離（書かなければ target まで） */
 const SHOTS = {
   hero: { pos: [11.3, 1.25, 9.5], target: [0.35, 2.3, 0], fov: 29, focus: 12.2, aperture: 0.075, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
   portrait: { pos: [12.6, 2.5, 7.4], target: [3.86, 3.41, 0.12], fov: 10.6, focus: 10.75, aperture: 0.065 },
+};
+const DINO_SHOTS = {
+  triceratops: {
+    hero: { pos: [10.6, 1.35, 8.6], target: [0.95, 1.72, 0], fov: 25.5, focus: 10.6, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+    portrait: { pos: [9.4, 1.95, 8.4], target: [3.4, 2.2, 0.1], fov: 14.5, focus: 9.75, aperture: 0.055 },
+  },
 };
 /** 森を作るための、カメラの向きと写る幅 */
 const shotView = ({ pos, target, fov, front, logs, gap }) => {
@@ -85,6 +108,27 @@ const photoPose = (trex, look = 1) => {
     tail: [[0, 0.03], [0, 0.05], [0.01, 0.07], [0.02, 0.08], [0.02, 0.08], [0.02, 0.06]],
     arms: { R: [0.1, 0.1, 0], L: [-0.1, 0, 0.1] },
   };
+};
+
+/** 4本足の写真のポーズ：ゆっくり歩いている途中。頭を少しこちらへ向ける */
+const walkPose = (t, look = 1) => {
+  const at = (rest, dx, dy = 0) => [rest[0] + dx, rest[1] + dy];
+  return {
+    hips: { y: -0.02, pitch: 0.01 },
+    legs: { R: { ball: at(restBall(t, "R"), -0.3, 0.02), met: -0.24 }, L: { ball: at(restBall(t, "L"), 0.36), met: 0.1 } },
+    fore: { R: { ball: at(restPalm(t, "R"), 0.24), met: 0.08 }, L: { ball: at(restPalm(t, "L"), -0.3, 0.02), met: -0.22 } },
+    spine: [[0, -0.02 * look], [0, -0.03 * look]],
+    neck: [[0.02, -0.06 * look], [0.02, -0.07 * look], [0.02, -0.07 * look]],
+    head: [0.03, -0.1 * look, 0.05 * look],
+    tail: [[0, 0.04], [0, 0.06], [0.01, 0.08], [0.02, 0.09], [0.03, 0.09], [0.03, 0.08]],
+  };
+};
+/** 写真のポーズで、足がつく場所 [x, z]（地面を平らにして、ふみかためる） */
+const photoFeet = (t) => {
+  const R = restBall(t, "R"), L = restBall(t, "L");
+  if (!t.quad) return [[L[0] + 0.62, -0.42], [R[0] - 0.58, 0.42]];
+  const r = restPalm(t, "R"), l = restPalm(t, "L");
+  return [[L[0] + 0.36, L[2]], [R[0] - 0.3, R[2]], [l[0] - 0.3, l[2]], [r[0] + 0.24, r[2]]];
 };
 
 /** 形を見るための、方眼の入った平らな地面 */
@@ -175,7 +219,11 @@ async function main() {
   await new Promise((r) => setTimeout(r, 0));
   const engine = new Engine(canvas, num("shadow", 2048));
   const tex = { pebble: pebbleTexture(1024, 40, 7), wrinkle: wrinkleTexture(1024, 7, 21), noise: noiseTexture(512, 3) };
-  const trex = await loadTrex(engine, tex, "/model/");
+  const dino = (q.get("dino") ?? "").replace(/[^a-z]/g, ""); // 書かなければティラノ
+  const trex = await loadTrex(engine, tex, "/model/", dino || "model");
+  trex.quad = Boolean(trex.bones["finger.R"]);
+  Object.assign(VIEWS, DINO_VIEWS[dino]);
+  Object.assign(SHOTS, DINO_SHOTS[dino]);
   window.__t = { engine, trex, THREE };
 
   const spp = num("spp", 48);
@@ -197,14 +245,14 @@ async function main() {
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
-      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: [[L[0] + 0.62, -0.42], [R[0] - 0.58, 0.42]] });
+      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex) });
     }
   } else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
 
   if (q.has("clip")) return renderClip(engine, trex, canvas);
-  let pose = { jaw: num("jaw", 0.13) };
-  if (forest) pose = { ...photoPose(trex, num("look", 1)), ...pose };
+  let pose = { jaw: num("jaw", trex.quad ? 0 : 0.13) };
+  if (forest || (trex.quad && q.get("pose") !== "rest")) pose = { ...(trex.quad ? walkPose : photoPose)(trex, forest ? num("look", 1) : 0), ...pose };
   else if (q.get("pose") !== "rest") {
     const R = restBall(trex, "R"), L = restBall(trex, "L");
     pose.legs = { R: { ball: [R[0] + 0.42, R[1]], met: 0.05 }, L: { ball: [L[0] - 0.42, L[1] + 0.02], met: -0.22, toe: 0.02 } };
@@ -225,7 +273,7 @@ async function main() {
     if (az) engine.setLight({ ...light, sunDir: sunAt(Number(az), Number(el)) });
     for (const k of ["pos", "target"]) if (q.has(k)) view[k] = q.get(k).split(",").map(Number);
     for (const k of ["fov", "focus", "aperture"]) if (q.has(k)) view[k] = num(k);
-    const near = /^(head|mouth|foot|arm|portrait)/.test(names[i]);
+    const near = /^(head|mouth|foot|arm|eye|portrait)/.test(names[i]);
     engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
     await engine.render(view, { passes: spp, sunSize: 0.03, onProgress: (a, b) => status(`${names[i]} ${a}/${b}`) });
     engine.output(forest ? FOREST_LOOK() : { exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 }, [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
