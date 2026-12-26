@@ -58,11 +58,12 @@ export const Opening: React.FC<{ episode: Episode; timing: SceneTiming; audio: A
   return (
     <>
       {timing.group ? <GroupFilm file={episode.opening.film!} /> : <Parade episode={episode} timing={timing} />}
-      <div style={{ position: "absolute", top: 60, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 22 }}>
+      {/* リアルな映像では、題名のすぐ下にブラキオサウルスの顔がくるので、少し上に出して、弾むときも下がらないようにする */}
+      <div style={{ position: "absolute", top: timing.group ? 36 : 60, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 22 }}>
         <Pill size={46} delay={2} rotate={-3}>
           だい {episodeNumber(episode)} わ
         </Pill>
-        <StickerText text={episode.title} size={168} delay={10} />
+        <StickerText text={episode.title} size={168} delay={10} sink={timing.group ? 0 : undefined} />
         {episode.opening.subtitle ? (
           <Pill size={42} delay={10 + titleChars * 3 + 12} style={{ marginTop: 10 }}>
             {episode.opening.subtitle}
