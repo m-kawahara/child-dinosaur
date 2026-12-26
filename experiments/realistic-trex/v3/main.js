@@ -16,7 +16,7 @@
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
 import { Engine } from "./engine.js";
-import { applyPose, restBall, restPalm } from "./rig.js";
+import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
 import { noiseTexture, pebbleTexture, wrinkleTexture } from "./textures.js";
 import { loadTrex } from "./trex.js";
@@ -85,6 +85,19 @@ const DINO_VIEWS = {
     head34: { pos: [6.2, 1.5, 2.9], target: [3.2, 1.12, 0], fov: 14 },
     foot: { pos: [3.8, 0.9, 4.2], target: [0.8, 0.5, 0.4], fov: 24 },
   },
+  pteranodon: {
+    side: { pos: [0.1, 3.4, 16], target: [0.1, 3.4, 0], fov: 9 },
+    front34: { pos: [7.5, 5.2, 7.5], target: [0, 3.3, 0], fov: 25 },
+    under: { pos: [5.5, 0.6, 6], target: [0, 3.3, 0], fov: 30 },
+    front: { pos: [14, 3.6, 0.01], target: [0, 3.35, 0], fov: 17 },
+    top: { pos: [0.1, 18, 0.02], target: [0.1, 3, 0], fov: 21 },
+    rear34: { pos: [-7.5, 5.2, 7.5], target: [0, 3.3, 0], fov: 25 },
+    head: { pos: [0.75, 3.6, 5], target: [0.72, 3.55, 0], fov: 21 },
+    head34: { pos: [3.6, 3.9, 2.6], target: [0.65, 3.5, 0], fov: 22 },
+    headEye: { pos: [1.5, 3.7, 1.8], target: [0.75, 3.55, 0], fov: 16 },
+    arm: { pos: [2.6, 3.9, 3.4], target: [0.1, 3.3, 0.9], fov: 24 },
+    foot: { pos: [-2.6, 3.7, 2.4], target: [-0.7, 3.05, 0.1], fov: 18 },
+  },
   brachiosaurus: {
     side: { pos: [0, 5.9, 72], target: [0, 5.9, 0], fov: 11.5 },
     front34: { pos: [30, 4, 27], target: [0.4, 5.6, 0], fov: 20 },
@@ -110,15 +123,20 @@ const DINO_SHOTS = {
     hero: { pos: [9.6, 1.3, 10.4], target: [0.05, 1.66, 0], fov: 22.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
     portrait: { pos: [7.4, 1.35, 6.6], target: [2.75, 1.35, 0.1], fov: 15, focus: 7.7, aperture: 0.05 },
   },
+  pteranodon: {
+    hero: { pos: [9.2, 20.6, 7.6], target: [0.12, 23.82, 0.1], fov: 22.5, focus: 12.7, aperture: 0.05, gap: 9, trees: 60 },
+    portrait: { pos: [4.2, 23.0, 5.6], target: [0.72, 24.1, 0.15], fov: 17, focus: 6.4, aperture: 0.03, gap: 9, trees: 60 },
+  },
   brachiosaurus: {
-    hero: { pos: [21.5, 1.7, 20.5], target: [0.9, 6.35, 0], fov: 32, focus: 28.5, aperture: 0.07, gap: 0.3, front: [[-0.95, 8.0, 1.2], [-0.7, 10.0, 1.0], [0.92, 9.0, 1.3], [1.05, 7.0, 1.1]], logs: [[-0.55, 3.0, 9, 0.42, 0.4]] },
-    portrait: { pos: [16.8, 10.6, 9.2], target: [7.75, 10.95, 0.35], fov: 10.5, focus: 12.3, aperture: 0.06 },
+    hero: { pos: [21.5, 1.7, 20.5], target: [0.9, 6.15, 0], fov: 30, focus: 28.5, aperture: 0.07, gap: 0.3, front: [[-0.95, 8.0, 1.2], [-0.7, 10.0, 1.0], [0.92, 9.0, 1.3], [1.05, 7.0, 1.1]], logs: [[-0.55, 3.0, 9, 0.42, 0.4]] },
+    portrait: { pos: [12.6, 10.2, 13.6], target: [7.6, 10.85, 0.3], fov: 10, focus: 14, aperture: 0.06 },
   },
 };
 /** 森を作るための、カメラの向きと写る幅 */
 /** 大きな恐竜のために、空き地と、影を細かく計算する範囲を広げる */
 const DINO_ROOM = {
-  brachiosaurus: { wide: 1.8, open: [13, 25], focus: { center: V(-0.6, 5.6, 0), radius: 13.6, depth: 60 } },
+  pteranodon: { wide: 1.8, open: [13, 25], haze: 0.6, up: 20.6, tall: true, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7) }, focus: { center: V(0.2, 23.8, 0), radius: 4.2, depth: 50 } },
+  brachiosaurus: { wide: 1.8, open: [13, 25], haze: 0.55, focus: { center: V(-0.6, 5.6, 0), radius: 13.6, depth: 60 } },
 };
 const shotView = ({ pos, target, fov, front, logs, gap }) => {
   const dx = target[0] - pos[0], dz = target[2] - pos[2];
@@ -155,8 +173,19 @@ const walkPose = (t, look = 1) => {
     tail: [[0, 0.04], [0, 0.06], [0.01, 0.08], [0.02, 0.09], [0.03, 0.09], [0.03, 0.08]],
   };
 };
+/** とんでいる写真のポーズ：手前のつばさを上げて、ゆっくり曲がっている */
+const glidePose = (look = 1) => ({
+  turn: {
+    hips: [0.08, 0, -0.42 * look],
+    neck1: [-0.02, -0.04 * look], neck2: [-0.05, -0.04 * look], neck3: [-0.08, -0.04 * look], head: [-0.16, -0.04 * look, 0.12 * look],
+    "upperArm.R": [0, 0, -0.1], "wing1.R": [0, 0.04, -0.06], "wing2.R": [0, 0.03, -0.06],
+    "upperArm.L": [0, 0, 0.12], "wing1.L": [0, -0.04, 0.06], "wing2.L": [0, -0.03, 0.06],
+    "thigh.R": [0.02, 0.05], "thigh.L": [-0.03, -0.05], "foot.R": [0.12], "foot.L": [0.05],
+  },
+});
 /** 写真のポーズで、足がつく場所 [x, z]（地面を平らにして、ふみかためる） */
 const photoFeet = (t) => {
+  if (t.fly) return [];
   const R = restBall(t, "R"), L = restBall(t, "L");
   if (!t.quad) return [[L[0] + 0.62, -0.42], [R[0] - 0.58, 0.42]];
   const r = restPalm(t, "R"), l = restPalm(t, "L");
@@ -254,6 +283,7 @@ async function main() {
   const dino = (q.get("dino") ?? "").replace(/[^a-z]/g, ""); // 書かなければティラノ
   const trex = await loadTrex(engine, tex, "/model/", dino || "model");
   trex.quad = Boolean(trex.bones["finger.R"]);
+  trex.fly = Boolean(trex.bones["wing1.R"]);
   Object.assign(VIEWS, DINO_VIEWS[dino]);
   Object.assign(SHOTS, DINO_SHOTS[dino]);
   window.__t = { engine, trex, THREE };
@@ -261,38 +291,43 @@ async function main() {
   const spp = num("spp", 48);
   engine.u.uClay.value = num("clay", 0);
   const forest = q.get("scene") === "forest";
-  const light = LIGHTS[forest ? "morning" : "studio"];
+  const room = DINO_ROOM[dino] ?? {};
+  const light = { ...LIGHTS[forest ? "morning" : "studio"], ...(forest && room.light) };
   if (q.has("sun")) light.sunDir = V(...q.get("sun").split(",").map(Number));
   engine.setLight(light);
   engine.u.uFog.value.set(...light.fog, 0.5);
   engine.u.uGobo.value = tex.noise;
   engine.u.uGap.value = num("gap", 0.46);
-  const room = DINO_ROOM[dino] ?? {};
   if (room.open) engine.u.uOpen.value.set(...room.open);
+  if (room.cloud) engine.u.uCloud.value = room.cloud;
+  if (room.haze) engine.u.uFog.value.x *= room.haze; // 遠くから写すので、かすみをうすくする
   engine.u.uGoboShift.value.set(...(q.get("shift") ?? "8,0").split(",").map(Number));
   engine.u.uCanopy.value.set(...(light.canopy ?? [0, 0]));
   if (forest) {
     status("森を作っています…");
     await new Promise((r) => setTimeout(r, 0));
-    const R = restBall(trex, "R"), L = restBall(trex, "L");
-    if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + R[0], s.tag === "R" ? 0.42 : -0.42]) });
+    if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
-      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), wide: room.wide });
+      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), wide: room.wide, tall: room.tall });
     }
   } else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
 
   if (q.has("clip")) return renderClip(engine, trex, canvas);
   let pose = { jaw: num("jaw", trex.quad ? 0 : 0.13) };
-  if (forest || (trex.quad && q.get("pose") !== "rest")) pose = { ...(trex.quad ? walkPose : photoPose)(trex, forest ? num("look", 1) : 0), ...pose };
+  if (trex.fly) {
+    trex.group.position.y = forest ? room.up : 0;
+    pose = q.get("pose") === "rest" ? {} : glidePose(forest ? num("look", 1) : 0);
+    pose.jaw = num("jaw", 0);
+  } else if (forest || (trex.quad && q.get("pose") !== "rest")) pose = { ...(trex.quad ? walkPose : photoPose)(trex, forest ? num("look", 1) : 0), ...pose };
   else if (q.get("pose") !== "rest") {
     const R = restBall(trex, "R"), L = restBall(trex, "L");
     pose.legs = { R: { ball: [R[0] + 0.42, R[1]], met: 0.05 }, L: { ball: [L[0] - 0.42, L[1] + 0.02], met: -0.22, toe: 0.02 } };
     pose.hips = { y: -0.03 };
   }
-  applyPose(trex, pose);
+  (trex.fly ? applyFly : applyPose)(trex, pose);
 
   const names = (q.get("views") ?? "side,front34,front,rear34,head,head34").split(",");
   const W = num("w", 960), H = num("h", 540), cols = Math.min(num("cols", 2), names.length), rows = Math.ceil(names.length / cols);
@@ -308,7 +343,7 @@ async function main() {
     for (const k of ["pos", "target"]) if (q.has(k)) view[k] = q.get(k).split(",").map(Number);
     for (const k of ["fov", "focus", "aperture"]) if (q.has(k)) view[k] = num(k);
     const near = /^(head|mouth|foot|arm|eye|portrait)/.test(names[i]);
-    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : room.focus ?? { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
+    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : (forest && room.focus) || { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
     await engine.render(view, { passes: spp, sunSize: 0.03, onProgress: (a, b) => status(`${names[i]} ${a}/${b}`) });
     engine.output(forest ? FOREST_LOOK() : { exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 }, [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
   }

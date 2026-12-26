@@ -15,6 +15,19 @@ export const rand = (i, k) => {
   return x - Math.floor(x);
 };
 
+/** 平らな多角形の、ふちまでの距離（中はマイナス）。P は [x, y] の点 */
+export const sdPoly = (x, y, P) => {
+  let d = 1e9, sign = 1;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const ex = P[j][0] - P[i][0], ey = P[j][1] - P[i][1], wx = x - P[i][0], wy = y - P[i][1];
+    const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1);
+    d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2);
+    const a = y >= P[i][1], b = y < P[j][1], c = ex * wy > ey * wx;
+    if ((a && b && c) || (!a && !b && !c)) sign = -sign;
+  }
+  return sign * Math.sqrt(d);
+};
+
 /** z だけをつぶした筒（a と b は同じ z） */
 export const flatCone = (px, py, pz, a, b, r1, r2, zs) => sdRoundCone(px, py, a[2] + (pz - a[2]) / zs, a, b, r1, r2) * zs;
 

@@ -221,13 +221,13 @@ export function sdf(px, py, pz) {
 // 色：青みがかった灰色。のどとおなかは明るい
 // ============================================================
 const PAL = {
-  back: [0.1, 0.128, 0.15], flank: [0.215, 0.255, 0.275], belly: [0.5, 0.465, 0.385], band: [0.07, 0.085, 0.1], warm: [0.27, 0.265, 0.225], foot: [0.28, 0.265, 0.24],
-  hoof: [0.33, 0.285, 0.235], face: [0.225, 0.26, 0.275], lip: [0.36, 0.35, 0.31], lid: [0.15, 0.145, 0.145], mouth: [0.36, 0.19, 0.18],
+  back: [0.06, 0.082, 0.1], flank: [0.135, 0.172, 0.192], belly: [0.45, 0.41, 0.325], band: [0.04, 0.052, 0.064], warm: [0.19, 0.18, 0.145], foot: [0.21, 0.195, 0.17],
+  hoof: [0.33, 0.285, 0.235], face: [0.145, 0.178, 0.195], lip: [0.28, 0.27, 0.235], lid: [0.15, 0.145, 0.145], mouth: [0.36, 0.19, 0.18],
 };
 export function paint([px, py, pz]) {
   const az = Math.abs(pz);
   if (sdHooves(px, py, az) < 0.008) return { rgb: lerp3(PAL.hoof, [0.42, 0.37, 0.31], 0.4 * fbm3(px * 18, py * 7, pz * 18, 2)), wet: 0.15, scale: 0, wrinkle: 0.12 };
-  const hide = hideColor(px, py, pz, BODY, PAL, { ...HIDE, bands: 1.5, bandDepth: 0.72, warm: 0.45 });
+  const hide = hideColor(px, py, pz, BODY, PAL, { ...HIDE, bands: 1.5, bandDepth: 0.8, warm: 0.45 });
   const { a, n1, n2, n3 } = hide;
   let { c } = hide, wet = 0, scale = 1, face = 0;
   if (boxDist(px, py, pz, BOX_HEAD) <= 0) {

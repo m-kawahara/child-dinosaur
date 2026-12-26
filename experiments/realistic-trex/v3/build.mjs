@@ -11,7 +11,7 @@ const dino = process.argv.find((a) => a.startsWith("--dino="))?.slice(7);
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const sculpt = dino ? `./${dino}.mjs` : "./sculpt.mjs";
 const NAME = dino ?? "model";
-const { BONES, EYES, GAPE, REGIONS, sdf, TEETH } = await import(sculpt);
+const { BONES, extras, EYES, GAPE, REGIONS, sdf, TEETH } = await import(sculpt);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "..", "..", "..", "out", "realistic-trex-v3");
@@ -59,6 +59,7 @@ await Promise.all(
     }),
   ),
 );
+if (extras) parts.push(...extras(parts, coarse)); // つばさの膜や毛など、形（距離関数）では作れないうすいもの
 const vertexCount = parts.reduce((s, p) => s + p.position.length / 3, 0);
 const indexCount = parts.reduce((s, p) => s + p.index.length, 0);
 log(`${vertexCount} vertices, ${indexCount / 3} triangles`);

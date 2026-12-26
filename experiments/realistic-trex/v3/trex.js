@@ -13,6 +13,10 @@ export async function loadTrex(engine, tex, base, name = "model") {
   g.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint8Array(buf, o.skinIndex, n * 4), 4));
   g.setAttribute("skinWeight", new THREE.BufferAttribute(new Uint8Array(buf, o.skinWeight, n * 4), 4, true));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o.index, meta.indexCount), 1));
+  // 法線の4つ目の数は、膜のうすさ（つばさのある恐竜だけ）
+  const w = g.attributes.normal.array, thin = Float32Array.from({ length: n }, (_, i) => w[i * 4 + 3] / 32767);
+  const defines = thin.some((t) => t > 0) ? { THIN: 1 } : {};
+  if (defines.THIN) g.setAttribute("aThin", new THREE.BufferAttribute(thin, 1));
 
   const bones = {}, rest = {}, tail = {};
   const list = meta.bones.map((b) => {
@@ -35,7 +39,7 @@ export async function loadTrex(engine, tex, base, name = "model") {
   const uniforms = { ...engine.u, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uNoise: { value: tex.noise }, uRelief: { value: new THREE.Vector4(0.42, 0.5, 0.5, 0) } };
   // 深いしわで裏返った小さな三角形が、穴に見えないように、ティラノ以外は両面を描く
   const side = name === "model" ? THREE.FrontSide : THREE.DoubleSide;
-  const body = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: skinVert, fragmentShader: skinFrag, uniforms, side }));
+  const body = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: skinVert, fragmentShader: skinFrag, uniforms, side, defines }));
   body.add(list[meta.bones.findIndex((b) => b.parent < 0)]);
   body.updateMatrixWorld(true);
   body.bind(new THREE.Skeleton(list));

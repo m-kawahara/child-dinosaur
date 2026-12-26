@@ -324,10 +324,10 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
 
 /**
  * views … 写真をとるカメラの一覧。{ pos: [x, z], dir: 向き, half: 写る幅の半分の角度, near: ここより手前には大きなものを置かない距離,
- *          （wide を大きくすると、大きな恐竜のために空き地を広げる）
+ *          （wide を大きくすると、大きな恐竜のために空き地を広げる。tall なら、空から見えるように木の先まで葉をつける）
  *          trees: 木の数, front: 手前にぼけて写る葉 [左右 -1〜1, 距離, 大きさ], logs: たおれた木 [左右, near からの距離, 長さ, 太さ, 向き] }
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], wide = 1 } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], wide = 1, tall = false } = {}) {
   FEET = feet;
   WIDE = wide;
   const r = rng(seed);
@@ -435,17 +435,18 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], wide 
 
   const stone = () => new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: stoneFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble } } });
   const trunkG = new THREE.CylinderGeometry(0.72, 1.12, 1, 14, 5);
-  const trunks = [];
+  const trunks = [], spires = []; // spires は、先が細くとがった幹
   {
     // ---- 針葉樹の林 ----
     const cards = [], bushes = [];
     const conifer = (x, z, dist, low) => {
       const y0 = groundHeight(x, z), H = 22 + 12 * r(), R = 2.4 + 1.8 * r();
       const rad = 0.24 + 0.42 * r() ** 1.6, lx = 0.05 * (r() - 0.5), lz = 0.05 * (r() - 0.5), tone = 0.75 + 0.5 * r();
-      trunks.push({ p: [x, y0 + H * 0.5 - 0.4, z], e: [lx, r() * TAU, lz], s: [rad, H, rad], c: [0.12 * tone, 0.085 * tone, 0.062 * tone, -0.9] });
-      const top = Math.min(H * 0.97, 5 + dist * 0.36);
-      for (let h = low; h < top; h += 0.42 + 0.3 * r()) {
-        const L = (R * Math.min(1, Math.pow(1.25 - h / H, 0.75)) + 0.4) * (0.6 + 0.6 * r()), a0 = r() * TAU;
+      (tall ? spires : trunks).push({ p: [x, y0 + H * 0.5 - 0.4, z], e: [lx, r() * TAU, lz], s: [rad, H, rad], c: [0.12 * tone, 0.085 * tone, 0.062 * tone, -0.9] });
+      const top = Math.min(H * 0.97, tall ? 99 : 5 + dist * 0.36 * wide);
+      const sparse = tall ? 1 + Math.max(0, dist - 40) / 70 : 1;
+      for (let h = tall ? H * 0.45 : low; h < top; h += (0.42 + 0.3 * r()) * sparse * (tall ? mix(1, 0.45, h / H) : 1)) {
+        const L = (tall ? R * 0.95 * Math.pow(1.02 - h / H, 0.62) + 0.3 : R * Math.min(1, Math.pow(1.25 - h / H, 0.75)) + 0.4) * (0.6 + 0.6 * r()) * Math.sqrt(sparse), a0 = r() * TAU;
         for (let i = 0; i < 5; i++) {
           const q = a0 + (i / 5) * TAU + 0.8 * (r() - 0.5), l = L * (0.6 + 0.6 * r());
           const e = [1.35 + 0.5 * r(), q, 1.4 * (r() - 0.5)];
@@ -494,6 +495,11 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], wide 
       else bushAt(x, z, 0.8 + 1.5 * r(), 0.8 + 1.9 * r());
       n++;
     }
+    // 空からの眺め：遠くまで続く森
+    if (tall) for (let i = 0; i < 420 * views.length; i++) {
+      const { x, z, d } = spot(50, 190, 1.3, 0.8);
+      if (!spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) conifer(x, z, d, 0);
+    }
     // いちばん奥：かすんだ緑のかべ
     for (const v of views) for (let i = 0; i < 26; i++) {
       const side = 1.25 * ((2 * (i + r())) / 26 - 1), t = v.dir + v.half * side, d = v.near + 58 + 26 * r();
@@ -522,6 +528,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], wide 
     lay(x, z, 0.35 + 1.5 * r() ** 2, 0.008 + 0.02 * r(), r() * TAU, 0.8 + 0.6 * r());
   }
   instanced(trunkG, stone(), trunks, true);
+  if (spires.length) instanced(new THREE.CylinderGeometry(0.05, 1.12, 1, 12, 6), stone(), spires, true);
   if (logs.length) {
     const g = new THREE.CylinderGeometry(0.8, 1.1, 1, 40, 60), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {

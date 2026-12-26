@@ -44,6 +44,16 @@ function solveLeg(t, tag, { ball, met = 0, toe = 0, splay = 0, side = 0, yaw = 0
   t.bones[n4].rotation.set(0, 0, toes - foot);
 }
 
+/** 空をとぶポーズ。turn は骨ごとの角度 [z（上下）, y（左右）, x（ひねり・はばたき）] */
+export function applyFly(t, { at = [0, 0, 0], jaw = 0, turn = {} } = {}) {
+  for (const [name, bone] of Object.entries(t.bones)) {
+    const [z = 0, y = 0, x = 0] = turn[name] ?? [];
+    bone.rotation.set(x, y, z);
+  }
+  t.bones.hips.position.copy(t.restPos.hips).add({ x: at[0], y: at[1], z: at[2] });
+  t.bones.jaw.rotation.z = t.gape - jaw;
+}
+
 export const restBall = (t, tag) => [...t.rest[`toe.${tag}`]];
 const FORE = ["upperArm", "forearm", "hand", "finger"];
 export const restPalm = (t, tag) => [...t.rest[`finger.${tag}`]];

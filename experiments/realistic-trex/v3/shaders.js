@@ -147,7 +147,14 @@ attribute vec4 aColor;
 attribute vec4 aAux;
 varying vec3 vW, vRest, vRestN, vTx, vTy, vTz;
 varying vec4 vColor, vAux;
+#ifdef THIN
+attribute float aThin;
+varying float vThin;
+#endif
 void main() {
+#ifdef THIN
+  vThin = aThin;
+#endif
   mat4 b = modelMatrix * boneMix();
   vec4 w = b * vec4(position, 1.0);
   vW = w.xyz;
@@ -163,6 +170,9 @@ export const skinFrag = /* glsl */ `
 ${COMMON}
 varying vec3 vW, vRest, vRestN, vTx, vTy, vTz;
 varying vec4 vColor, vAux;
+#ifdef THIN
+varying float vThin; // うすさ：0 は体、1 に近いほど光がすける膜
+#endif
 uniform sampler2D uPebble;
 uniform sampler2D uWrinkle;
 uniform sampler2D uNoise;
@@ -210,6 +220,9 @@ void main() {
   rough = mix(rough, 0.86, 0.7 * mud);
   rough = mix(rough, 0.36, wet);
   vec3 V = normalize(uCam - vW);
+#ifdef THIN
+  if (vThin > 0.0 && dot(Ng, V) < 0.0) { N = -N; Ng = -Ng; } // 膜は1枚なので、見ている側を表にする
+#endif
   if (dot(N, V) < 0.06) N = normalize(N + V * (0.06 - dot(N, V)));
 
   // 太陽
@@ -219,6 +232,16 @@ void main() {
   vec3 soft = vec3(0.30, 0.13, 0.08) * (smoothstep(-0.35, 0.45, nl) - max(nl, 0.0)) * smoothstep(-0.25, 0.2, dot(Ng, uSunDir));
   vec3 c = albedo / PI * uSunColor * sh * (max(nl, 0.0) + max(soft, 0.0));
   c += uSunColor * sh * max(nl, 0.0) * ggx(N, V, uSunDir, rough, 0.04);
+
+#ifdef THIN
+  // 膜の向こうがわに当たった光が、赤くすける
+  vec3 through = pow(albedo, vec3(0.6)) * vec3(1.0, 0.5, 0.29) * 0.36 * vThin;
+  if (vThin > 0.0) {
+    float back = lookup(uSunMap, uSunMat, vW + uSunDir * uBias.x * 1.5) * canopy(vW);
+    c += through / PI * uSunColor * back * max(-dot(N, uSunDir), 0.0);
+    c += through / PI * envLight(vW) * max(-dot(N, uEnvDir), 0.0) * lookup(uEnvMap, uEnvMat, vW + uEnvDir * uBias.y * 1.5);
+  }
+#endif
 
   // 空・照り返し
   float ne = max(dot(N, uEnvDir), 0.0), se = ne > 0.0 ? envShadow(vW, Ng) : 0.0;

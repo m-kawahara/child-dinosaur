@@ -2,7 +2,7 @@
 // 全長およそ 7 m、腰の高さ 2.6 m（板をのぞく）。後ろ足が長く、頭は小さくて低い。
 // 座標: x が前（頭の向き）、y が上、z が右。地面が y=0。単位はメートル。
 import { boxDist, clamp, mix, norm3, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
-import { crease, curve, flatCone, makeEye, rand, sdCurve } from "./parts.mjs";
+import { crease, curve, flatCone, makeEye, rand, sdCurve, sdPoly } from "./parts.mjs";
 import { digits, faceRelief, headFrame, hideColor, hideRelief, lerp3, lowerLoft, mul3, quadBones, quadSkin, sdHoofList, sdPaw, spineChain, upperLoft } from "./quad.mjs";
 import { bodyLoft, fbm3, noise3, sdMuscle } from "./shape-lib.mjs";
 
@@ -148,17 +148,6 @@ const PLATES = [
   const poly = PLATE_SHAPE.map(([a, b], k) => [a * W * (1 + 0.1 * (rand(i * 13 + k, 11) - 0.5)), b * H * (1 + 0.05 * (rand(i * 13 + k, 17) - 0.5))]);
   return { i, H, W, O, U, A, B, poly, s: BODY.s, C: [0, 1, 2].map((c) => O[c] + U[c] * H * 0.45), R: 0.72 * Math.max(H, W) };
 });
-const sdPoly = (x, y, P) => {
-  let d = 1e9, sign = 1;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const ex = P[j][0] - P[i][0], ey = P[j][1] - P[i][1], wx = x - P[i][0], wy = y - P[i][1];
-    const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1);
-    d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2);
-    const a = y >= P[i][1], b = y < P[j][1], c = ex * wy > ey * wx;
-    if ((a && b && c) || (!a && !b && !c)) sign = -sign;
-  }
-  return sign * Math.sqrt(d);
-};
 /** いちばん近い板。a は前後、b は上下（0 が根もと、1 が先）、edge はふちまでの距離 */
 const PL = { d: 9, a: 0, b: 0, edge: 0, plate: PLATES[0] };
 const BOX_PLATES = [-3.2, 1.15, -0.45, 3.1, 3.5, 0.45];
