@@ -36,6 +36,7 @@ export const episode1: Episode = {
       color: "#f2a65a",
       accent: "#fff1c9",
       action: "headbutt",
+      film: "film/episode1/triceratops.mp4",
       narration:
         "つぎは トリケラトプス！ あたまに つのが さんぼん あるよ。おおきな えりまきで からだを まもるんだ。",
     },

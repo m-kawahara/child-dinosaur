@@ -26,7 +26,10 @@ const usePop = (from: number, until: number) => {
   return pop * (1 - out);
 };
 
-/** 名前テロップ。番号のまる（恐竜の色）、名前、ひとこと */
+/** 左下に置くときの大きさ */
+const CORNER_SCALE = 0.58;
+
+/** 名前テロップ。番号のまる（恐竜の色）、名前、ひとこと。corner なら、恐竜の頭にかからないように、左下に小さめに出す */
 export const Telop: React.FC<{
   name: string;
   fact: string;
@@ -35,11 +38,13 @@ export const Telop: React.FC<{
   number: number;
   from: number;
   until: number;
-}> = ({ name, fact, color, accent, number, from, until }) => {
+  corner?: boolean;
+}> = ({ name, fact, color, accent, number, from, until, corner }) => {
   const scale = usePop(from, until);
   if (scale <= 0.001) return null;
+  const place: React.CSSProperties = corner ? { left: 48, bottom: 56 } : { top: 70, left: 0, right: 0, justifyContent: "center" };
   return (
-    <div style={{ position: "absolute", top: 70, left: 0, right: 0, display: "flex", justifyContent: "center", fontFamily, fontWeight: 800, color: INK }}>
+    <div style={{ position: "absolute", display: "flex", fontFamily, fontWeight: 800, color: INK, ...place }}>
       <div
         style={{
           display: "flex",
@@ -50,7 +55,8 @@ export const Telop: React.FC<{
           borderRadius: 56,
           padding: "26px 60px 30px 30px",
           boxShadow: `0 14px 0 ${INK}`,
-          transform: `scale(${scale})`,
+          transform: `scale(${corner ? scale * CORNER_SCALE : scale})`,
+          transformOrigin: corner ? "left bottom" : undefined,
         }}
       >
         <div

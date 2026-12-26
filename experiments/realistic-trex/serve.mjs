@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sceneTiming } from "./v3/film.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -24,6 +25,13 @@ const FILES = [
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
   try {
+    // リアルな場面の時間（ナレーションの長さから計算する）
+    const film = /^\/film\/(\w+)\/(\w+)\.json$/.exec(url.pathname);
+    if (req.method === "GET" && film) {
+      const timing = await sceneTiming(film[1], film[2]);
+      res.writeHead(timing ? 200 : 404, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(timing ?? null));
+      return;
+    }
     if (req.method === "GET") {
       const page = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
       let file = /^[a-z0-9-]+\.html$/i.test(page) ? join(here, page) : null;
@@ -43,7 +51,7 @@ createServer(async (req, res) => {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       // v3 の途中の絵は専用のフォルダへ、動画のコマ（v3-f0001 など）はその中の frames へ
-      const dir = /^v3-f\d+$/.test(name) ? join(v3Dir, "frames") : name.startsWith("v3-") ? v3Dir : outDir;
+      const dir = /^v3-(episode\d+-[a-z]+-)?f\d+$/.test(name) ? join(v3Dir, "frames") : name.startsWith("v3-") ? v3Dir : outDir;
       await mkdir(dir, { recursive: true });
       const file = join(dir, `${name}.${req.headers["content-type"] === "image/jpeg" ? "jpg" : "png"}`);
       await writeFile(file, Buffer.concat(chunks));

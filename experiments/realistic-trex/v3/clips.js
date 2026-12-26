@@ -2,24 +2,26 @@
 // pose(t) は { x, y, z, heading, pose, focus }。x・y・z は体を置く場所、focus は影を細かく計算する中心
 import * as THREE from "three";
 import { applyFly } from "./rig.js";
-import { applyQuad, clamp, footAt, handheld, hold, LEGS, mix, planWalk, ss, TAU, thud, track, walkBody } from "./motion.js";
+import { applyQuad, clamp, footAt, handheld, hold, LEGS, mix, planTrip, planWalk, ss, TAU, thud, track, walkBody } from "./motion.js";
 
 const add = (a = [], b = []) => [0, 1, 2].map((i) => (a[i] ?? 0) + (b[i] ?? 0));
 const feetAt = (m, plan, t, hind, fore) => Object.fromEntries(Object.keys(LEGS).map((leg) => [leg, footAt(m, plan, leg, t, LEGS[leg].hind ? hind : fore)]));
 
 // ============================================================
-// トリケラトプス：歩いてきて止まり、前足で地面をかいて、2回つき上げる
+// トリケラトプス
 // ============================================================
-function triceratops(m) {
-  const plan = planWalk(m, { stride: 1.3, stance: 0.66, cycle: 1.65, slow: 2.3, stop: 3.5, x: 0.2, end: 0.2 });
-  const SCRAPE = [3.95, 4.6], BUTT = [5.75, 6.85];
-  const pose = (t) => {
+/**
+ * 演技。scrape は前足で土をかく時刻、butts はつき上げが当たる時刻、aims は頭を下げてかまえている時間 [はじめ, 終わり, 下げる秒数, もどす秒数]。
+ * look は頭をこちら（z の＋）へ向ける量、show はえりまきを見せる（あごを引く）量、jaw は口の開き、chew は口をもぐもぐさせる量。どれも時刻から決まる。close は顔のアップの時間
+ */
+function trikePose(m, plan, { scrape = [], butts, aims, look, show = () => 0, jaw = () => 0, chew = () => 0, close = [0, 0] }) {
+  return (t) => {
     const w = walkBody(plan, t, { bob: 0.032, sway: 0.06, roll: 0.022, yaw: 0.045, sink: 0.026, length: 2.1 });
     const breath = Math.sin(TAU * 0.4 * t), calm = 1 - w.k;
     const feet = feetAt(m, plan, t, { lift: 0.24, heel: 0.42, flex: 0.35 }, { lift: 0.24, heel: 0.35, flex: 0.6 });
     // 前足で土をかく：持ち上げて前へ出し、地面をこすりながら引く
     let paw = 0;
-    for (const s of SCRAPE) {
+    for (const s of scrape) {
       const u = (t - s) / 0.62;
       if (u <= 0 || u >= 1) continue;
       const up = Math.sin(Math.PI * clamp(u / 0.5, 0, 1)), pull = ss(u, 0.42, 0.86);
@@ -29,48 +31,58 @@ function triceratops(m) {
       feet.RF.pitch -= 0.75 * up + 0.25 * hold(u, 0.45, 1, 0.1, 0.2);
       feet.RF.toe -= 0.3 * up;
     }
-    // かいたあと、その足を前へふみ出してふんばる
-    feet.RF.p[0] += 0.42 * ss(t, 5.24, 5.6);
-    feet.RF.p[1] += 0.13 * Math.sin(Math.PI * ss(t, 5.24, 5.6));
     // つの：頭を下げてためる → 体ごと前へ出て、つき上げる → もどる
-    const aim = hold(t, 3.7, 8.4, 0.9, 1.1);
+    const aim = aims.reduce((v, [a, b, up, down]) => v + hold(t, a, b, up, down), 0);
     let back = 0, push = 0, lift = 0, hook = 0;
-    BUTT.forEach((s, i) => {
+    butts.forEach((s, i) => {
       back += track([[s - 0.55, 0], [s - 0.12, 1], [s + 0.12, 0]])(t);
       push += track([[s - 0.12, 0], [s + 0.2, 1], [s + 0.34, 0.92], [s + 0.85, 0]])(t);
       lift += track([[s, 0], [s + 0.3, 1], [s + 0.45, 0.85], [s + 0.95, 0]])(t);
-      hook += (i ? -1 : 1) * track([[s, 0], [s + 0.28, 1], [s + 0.9, 0]])(t);
+      hook += (i % 2 ? -1 : 1) * track([[s, 0], [s + 0.28, 1], [s + 0.9, 0]])(t);
     });
-    const hit = thud(BUTT.map((s) => s + 0.2), t, 4.2, 7);
-    const look = 0.35 + 0.4 * ss(t, 1.2, 3.2) - 0.35 * aim;
+    const hit = thud(butts.map((s) => s + 0.2), t, 4.2, 7);
+    const face = look(t) - 0.35 * aim, tuck = show(t);
     const down = aim * (0.88 - 0.8 * lift) + 0.08 * back;
-    const lean = paw * -0.05;
+    const lean = paw * -0.05, munch = chew(t), beat = TAU * 1.3 * t;
     return {
       x: plan.rootX(t),
       pose: {
         hips: { x: -0.17 * back + 0.36 * push, y: w.hips.y - 0.02 - 0.05 * back - 0.03 * push + 0.006 * breath * calm, z: w.hips.z + lean, pitch: w.hips.pitch - 0.035 * back - 0.01 * down + 0.05 * lift, yaw: w.hips.yaw, roll: w.hips.roll + 0.3 * lean },
-        spine: [add(w.spine[0], [-0.012 * down + 0.02 * lift, -0.03 * look + 0.02 * hook]), add(w.spine[1], [-0.015 * down + 0.03 * lift, -0.04 * look + 0.03 * hook])],
+        spine: [add(w.spine[0], [-0.012 * down + 0.02 * lift, -0.03 * face + 0.02 * hook]), add(w.spine[1], [-0.015 * down + 0.03 * lift, -0.04 * face + 0.03 * hook])],
         neck: [
-          [-0.6 * w.pitch - 0.05 * w.drop * 0.4 - 0.13 * down + 0.05 * lift, -0.5 * w.chestTurn - 0.06 * look + 0.05 * hook],
-          [-0.03 * w.drop - 0.13 * down + 0.05 * lift, -0.07 * look + 0.06 * hook],
-          [-0.12 * down + 0.05 * lift, -0.07 * look + 0.05 * hook],
+          [-0.6 * w.pitch - 0.05 * w.drop * 0.4 - 0.13 * down + 0.05 * lift + 0.03 * tuck, -0.5 * w.chestTurn - 0.06 * face + 0.05 * hook],
+          [-0.03 * w.drop - 0.13 * down + 0.05 * lift + 0.01 * tuck, -0.07 * face + 0.06 * hook],
+          [-0.12 * down + 0.05 * lift - 0.05 * tuck, -0.07 * face + 0.05 * hook],
         ],
-        head: [0.03 - 0.4 * w.pitch + 0.02 * w.drop - 0.2 * down + 0.1 * lift + 0.02 * hit, -0.09 * look + 0.08 * hook, 0.05 * look - 0.12 * hook],
-        jaw: 0.01 + 0.02 * back,
+        head: [0.03 - 0.4 * w.pitch + 0.02 * w.drop - 0.2 * down + 0.1 * lift + 0.02 * hit - 0.3 * tuck + 0.006 * breath * calm, -0.09 * face + 0.08 * hook, 0.05 * face - 0.12 * hook],
+        jaw: 0.01 + 0.02 * back + 0.22 * jaw(t) + munch * 0.07 * (0.5 + 0.5 * Math.sin(beat)), grind: munch * 0.035 * Math.cos(beat),
         tail: w.tail().map((r, i) => add(r, [0.012 * breath * calm + 0.03 * back - 0.025 * push * (i < 3), 0.05 * calm * Math.sin(TAU * 0.22 * t - i * 0.5) + 0.03 * hook + 0.02])),
         breath: calm * (0.012 * breath + 0.02 * back),
         feet,
       },
-      focus: [plan.rootX(t) + 0.2, 1.6, 0],
+      // 影を細かく計算する所。顔のアップ（close の時間）では、頭のまわりだけ
+      ...(t >= close[0] && t < close[1] ? { focus: [plan.rootX(t) + 2.9, 2.3, 0.1], radius: 3 } : { focus: [plan.rootX(t) + 0.2, 1.6, 0] }),
     };
   };
-  const land = [...plan.landings.hind, ...plan.landings.fore];
+}
+/** 足がついたときと、つき上げたときの、カメラのゆれ */
+const trikeJolt = (plan, butts) => {
+  const land = [...plan.landings.hind, ...plan.landings.fore], hits = butts.map((s) => s + 0.2);
+  return (t) => 0.01 * thud(land, t, 7, 8) + 0.02 * thud(hits, t, 6, 6);
+};
+
+/** 動きの試し映像：歩いてきて止まり、前足で地面をかいて、2回つき上げる */
+function triceratops(m) {
+  const plan = planWalk(m, { stride: 1.3, stance: 0.66, cycle: 1.65, slow: 2.3, stop: 3.5, x: 0.2, end: 0.2 });
+  const butts = [5.75, 6.85], last = plan.steps.RF[plan.steps.RF.length - 1];
+  plan.steps.RF.push({ t0: 5.24, t1: 5.6, from: last.to, to: last.to + 0.42 }); // かいたあと、その足を前へふみ出してふんばる
+  const pose = trikePose(m, plan, { scrape: [3.95, 4.6], butts, aims: [[3.7, 8.4, 0.9, 1.1]], look: (t) => 0.35 + 0.4 * ss(t, 1.2, 3.2) });
   const camera = handheld([
     { t: 0, pos: [10.2, 0.95, 8.8], target: [-1.2, 1.7, 0], fov: 27 },
     { t: 3.6, pos: [9.6, 1.0, 7.9], target: [1.0, 1.7, 0], fov: 27 },
     { t: 5.4, pos: [8.9, 0.95, 7.4], target: [1.9, 1.6, 0.1], fov: 26 },
     { t: 8.5, pos: [8.6, 1.05, 7.2], target: [1.8, 1.65, 0.1], fov: 26 },
-  ], { jolt: (t) => 0.01 * thud(land, t, 7, 8) + 0.02 * thud(BUTT.map((s) => s + 0.2), t, 6, 6) });
+  ], { jolt: trikeJolt(plan, butts) });
   return { seconds: 8.4, prints: plan.prints, pose, camera, apply: applyQuad, plan };
 }
 
@@ -260,4 +272,63 @@ function pteranodon() {
   return { seconds: 8.6, cuts: [0, 2.9, 5.6], cutView: { trees: 46 }, clear: { eye: [5.5, 13.4], path: Array.from({ length: 30 }, (_, i) => { const p = at(i * 0.3); return [p[0], p[2]]; }) }, prints: [], pose, camera, apply: (m, p) => applyFly(m, p) };
 }
 
+// ============================================================
+// だい1わの場面：出てくる → 見せ場 → 顔のアップ（ナレーション）→ 見せ場 → 去る
+// 時間は src/data/timeline.ts が決める（ナレーションの長さで変わる）。b は秒に直したもの：
+// { seconds, stop: 止まる, acts: [{ from, cry, hits }, ...], voice: [はじめ, 終わり], go: 去りはじめる }
+// ============================================================
+/** timeline.ts の場面の時間（フレーム）を、上の b（秒）に直す */
+export const filmBeats = ({ duration, voiceStart, voiceFrames, film }, fps = 30) => ({
+  seconds: duration / fps, stop: film.enter / fps, go: film.exitStart / fps, voice: [voiceStart / fps, (voiceStart + voiceFrames) / fps],
+  acts: film.acts.map(({ from, cry, hits }) => ({ from: from / fps, cry: (from + cry) / fps, hits: hits.map((h) => (from + h) / fps) })),
+});
+const cut = (...shots) => (t) => shots.findLast(([from]) => t >= from)[1](t);
+
+function triceratopsFilm(m, b) {
+  const [one, two] = b.acts, butts = [...one.hits, ...two.hits], [v0, v1] = b.voice;
+  const FACE = mix(v0, v1, 0.2), FRILL = mix(v0, v1, 0.54), BACK = v1 + 0.45, LEAVE = b.go + 2.1; // カメラを切りかえる時刻と、えりまきの話が始まる時刻
+  const brace = (t, x) => ["RF", t - 0.6, t - 0.2, x]; // つき上げる前に、前足をふみ出してふんばる
+  const plan = planTrip(m, { stride: 1.3, stance: 0.66, cycle: 1.4, x: 0, stop: b.stop - 0.1, go: b.go, extra: [brace(one.hits[0], 0.34), ["RF", FACE + 0.6, FACE + 1.1, 0.02], ["LF", FACE + 1.5, FACE + 2.0, 0.34], brace(two.hits[0], 0.42)] });
+  const cries = b.acts.map((a) => a.cry), scrape = [two.from + 0.05, two.from + 0.72];
+  const pose = trikePose(m, plan, {
+    scrape, butts,
+    aims: [[one.from - 0.35, one.hits[0] + 1.25, 0.6, 0.8], [two.from - 0.5, two.hits[1] + 1.2, 0.8, 0.9]],
+    look: (t) => 0.3 + 0.45 * hold(t, b.stop - 2.6, b.go + 0.6, 1.8, 1.4) + 0.45 * hold(t, FRILL - 0.6, BACK + 0.4, 1.8, 0.9) - 0.3 * ss(t, b.go, b.go + 1.5) + 0.05 * Math.sin(TAU * 0.17 * t),
+    show: (t) => 0.22 * hold(t, FRILL - 0.3, v1 + 0.3, 1.3, 1.0),
+    close: [FACE, BACK],
+    jaw: (t) => cries.reduce((v, s) => v + track([[s + 0.28, 0], [s + 0.45, 0.8], [s + 0.75, 1], [s + 1.25, 0.8], [s + 1.65, 0]])(t), 0),
+    chew: (t) => hold(t, FACE - 0.3, FRILL + 0.4, 0.4, 0.5),
+  });
+  const jolt = trikeJolt(plan, butts);
+  const camera = cut(
+    // 1：暗い森のおくから、こちらへ歩いてくる
+    [0, handheld([
+      { t: 0, pos: [10.6, 1.05, 9.6], target: [-1.6, 2.0, 0], fov: 27 },
+      { t: b.stop, pos: [9.8, 1.1, 8.6], target: [0.7, 2.05, 0], fov: 27 },
+      { t: FACE, pos: [9.5, 1.1, 8.3], target: [0.8, 2.05, 0], fov: 26.5 },
+    ], { jolt })],
+    // 2：顔のアップ。つのを見せてから、えりまきへ
+    [FACE, handheld([
+      { t: FACE, pos: [9.3, 1.95, 8.5], target: [3.5, 2.62, 0.1], fov: 17 },
+      { t: FRILL, pos: [8.4, 2.1, 9.2], target: [3.3, 2.68, 0.1], fov: 16 },
+      { t: BACK, pos: [6.6, 2.6, 9.8], target: [2.95, 2.8, 0.1], fov: 16.5 },
+    ], { shake: 0.7, aperture: 0.05 })],
+    // 3：低い所から、頭つき
+    [BACK, handheld([
+      { t: BACK, pos: [9.4, 0.85, 6.6], target: [1.7, 2.25, 0.1], fov: 30 },
+      { t: two.hits[1] + 0.6, pos: [9.0, 0.9, 6.3], target: [1.8, 2.3, 0.1], fov: 29.5 },
+      { t: LEAVE, pos: [9.0, 0.95, 6.6], target: [2.6, 2.15, 0.1], fov: 30 },
+    ], { jolt })],
+    // 4：森のおくへ帰っていく、うしろすがた
+    [LEAVE, handheld([
+      { t: LEAVE, pos: [-7.6, 1.5, 4.9], target: [3.2, 1.75, 0], fov: 27 },
+      { t: b.seconds, pos: [-7.2, 1.6, 4.6], target: [6.0, 1.8, 0], fov: 26 },
+    ], { jolt })],
+  );
+  return { seconds: b.seconds, cuts: [0, FACE, BACK, LEAVE], cutView: [{ trees: 84 }, { trees: 22, front: [], logs: [] }, { trees: 26, front: [], logs: [] }, { trees: 60, logs: [] }], scrape, lane: [-15, 16], prints: plan.prints, pose, camera, apply: applyQuad, plan };
+}
+
+/** 動きの試し映像 */
 export const CLIPS = { triceratops, stegosaurus, brachiosaurus, pteranodon };
+/** だい1わの場面 */
+export const FILMS = { triceratops: triceratopsFilm };

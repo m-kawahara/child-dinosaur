@@ -96,6 +96,66 @@ export function planWalk(t, { stride, stance, cycle, slow, stop, x, end = 0.1, s
   };
 }
 
+/**
+ * 歩いてきて止まり、しばらくして、また歩いて去るまでの計画。数の意味は planWalk と同じ。
+ * 体は stop 秒に x で止まり（止まるまでに brake 秒）、go 秒に歩きだす（速くなるまでに ramp 秒）。
+ * extra は止まっているあいだの足のふみかえ [[足, 上げる時刻, つく時刻, x からのずれ m], ...]
+ */
+export function planTrip(t, { stride, stance, cycle, x, stop, brake = 1.5, go, ramp = 1.5, first = "LH", extra = [], stand = { LH: -0.1, LF: 0.12, RH: 0.12, RF: -0.06 } }) {
+  const v = 1 / cycle, speed = (stride / stance) * v, air = (1 - stance) * cycle;
+  // なめらかに 0→1 になる速さで進む長さ（k は 0〜1）
+  const run = (k) => k ** 3 - k ** 4 / 2;
+  const rootX = (s) => {
+    if (s < stop) {
+      const k = clamp((stop - s) / brake, 0, 1);
+      return x - speed * (brake * run(k) + Math.max(0, stop - brake - s));
+    }
+    const k = clamp((s - go) / ramp, 0, 1);
+    return x + speed * (ramp * run(k) + Math.max(0, s - go - ramp));
+  };
+  // 足の運びは、歩いているあいだ同じ速さで進める。去るときは first の足から上げる
+  const again = go + 0.04 + air + LEGS[first].off * cycle;
+  const phase = (s) => (s < (stop + go) / 2 ? v * (s - stop) : v * (s - again));
+  const steps = {}, long = 0.5 * stance * cycle;
+  for (const [leg, { off }] of Object.entries(LEGS)) {
+    const list = [], land = (n, ref) => ref + (n - off) * cycle, place = (at) => rootX(at + long);
+    let last = place(land(-9, stop));
+    for (let n = -8; land(n, stop) - air < stop - 0.12; n++) {
+      const t1 = land(n, stop), to = Math.min(place(t1), x + stand[leg] * stride + 0.1 * stride);
+      list.push({ t0: t1 - air, t1, from: last, to });
+      last = to;
+    }
+    steps[leg] = list;
+  }
+  // 止まったあと、うしろに残った足を1本ずつそろえる
+  Object.entries(steps)
+    .map(([leg, list]) => [leg, list[list.length - 1]])
+    .filter(([leg, q]) => Math.abs(q.to - (x + stand[leg] * stride)) > 0.13 * stride)
+    .sort((a, b) => a[1].to - b[1].to)
+    .forEach(([leg, q], i) => {
+      const t0 = Math.max(stop - 0.1 + 0.42 * i, q.t1 + 0.12);
+      steps[leg].push({ t0, t1: t0 + 1.05 * air, from: q.to, to: x + stand[leg] * stride });
+    });
+  for (const [leg, t0, t1, dx] of extra) steps[leg].push({ t0, t1, from: steps[leg][steps[leg].length - 1].to, to: x + dx });
+  for (const [leg, { off }] of Object.entries(LEGS)) {
+    let last = steps[leg][steps[leg].length - 1].to;
+    for (let n = -2; n < 14; n++) {
+      const t1 = again + (n - off) * cycle, t0 = t1 - air;
+      if (t0 < go) continue;
+      const to = rootX(t1 + long);
+      steps[leg].push({ t0, t1, from: last, to });
+      last = to;
+    }
+  }
+  const landings = (hind) => Object.entries(steps).filter(([l]) => Boolean(LEGS[l].hind) === hind).flatMap(([, s]) => s.map((q) => q.t1));
+  return {
+    phase, stride, stance, cycle, steps, stop, go, rootX, speed,
+    going: (s) => (s < stop ? 1 - ss(s, stop - 0.85 * brake, stop + 0.1) : ss(s, go, go + ramp)),
+    landings: { hind: landings(true), fore: landings(false) },
+    prints: Object.entries(steps).flatMap(([leg, s]) => s.map((q) => [q.to + restOf(t, leg, 3)[0], restOf(t, leg, 3)[2]])),
+  };
+}
+
 /** ある時刻の足先。体の座標での位置 p と、足の甲・指の角度。lift は持ち上げる高さ、heel はけり出すときのかかとの上がり、flex は宙での曲がり */
 export function footAt(t, plan, leg, s, { lift = 0.25, heel = 0.4, flex = 0.45, narrow = 0.96 } = {}) {
   const list = plan.steps[leg], rest = restOf(t, leg, 3), root = plan.rootX(s);

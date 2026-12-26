@@ -2,7 +2,7 @@ import React from "react";
 import { type CalculateMetadataFunction, Composition, staticFile, Still } from "remotion";
 import { ACTION_SE, BGM_FILE, CRIES_FILE, SE_FILES, voiceDurationsFile } from "./audio";
 import { EPISODES } from "./data/episodes";
-import { buildTimeline } from "./data/timeline";
+import { buildTimeline, clipFilesOf } from "./data/timeline";
 import type { Cries, VoiceDurations } from "./data/types";
 import { DinoIntro, type DinoIntroProps } from "./DinoIntro";
 import { Dino3DTest, type Dino3DTestView } from "./scenes/Dino3DTest";
@@ -27,7 +27,7 @@ const loadJson = async <T,>(path: string, fallback: T): Promise<T> => ((await ex
 const calculateMetadata: CalculateMetadataFunction<DinoIntroProps> = async ({ props }) => {
   const durations = await loadJson<VoiceDurations>(voiceDurationsFile(props.episode.id), {});
   const cries = await loadJson<Cries>(CRIES_FILE, {});
-  const clipFiles = props.episode.dinos.flatMap((d) => (d.real ? [d.real.file] : []));
+  const clipFiles = clipFilesOf(props.episode);
   const clipFound = await Promise.all(clipFiles.map(exists));
   const clips = clipFiles.filter((_, i) => clipFound[i]);
   const { scenes, total } = buildTimeline(props.episode, durations, FPS, cries, clips);

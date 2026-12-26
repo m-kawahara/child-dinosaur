@@ -76,6 +76,22 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 - 声は、ほかのナレーションといっしょに `npm run voice` でできる（ファイルは `<恐竜の id>-real.wav`）。声が長くても映像はのびないので、短い文にする（ティラノサウルスの映像は、4.2秒でほえる）
 - 窓がひらく速さは `src/data/timeline.ts` の `REAL_WIPE`、ひらくまでの間は `REAL_GAP`、声が始まるまでの間は `REAL_VOICE_DELAY`、窓と文字の場所は `src/scenes/RealCut.tsx`、音の大きさは `src/audio.ts` の `REAL_VOLUME`
 
+## リアルな場面の映像
+
+だい1わは、かわいい絵を、リアルな映像に少しずつ置きかえている途中です（いまはトリケラトプスの場面だけ）。場面のはじめから終わりまでを1本の映像にして、その上に名前・ふきだし・声・効果音を重ねます。映像のファイルがないときは、前と同じかわいい場面になります。
+
+- 映像は `public/film/episode1/<恐竜>.mp4`（1920x1080、30fps、足音と森の音つき）。`src/data/<回>.ts` の恐竜の `film` に場所を書く
+- 場面の時間（出てくる・見せ場・去る長さ）は `src/data/timeline.ts` の `FILMS`。ナレーションの長さで変わるので、**先に `npm run voice` と `npm run cries` をしてから描く**。声を作り直して長さが変わったら、映像も描き直す
+- 動きとカメラは `experiments/realistic-trex/v3/clips.js` の `FILMS`、歩き方は `motion.js`
+- 名前は、恐竜の頭にかからないように左下に出す（`src/components/Telop.tsx` の `corner`）。ふきだしの場所は `src/scenes/FilmScene.tsx` の `BUBBLES`
+
+作り方（トリケラトプスの場面）：
+
+1. 体を作る：`node experiments/realistic-trex/v3/build.mjs --dino=triceratops`
+2. サーバーを動かす：`node experiments/realistic-trex/serve.mjs`
+3. ブラウザで開いて、コマを描く：`http://localhost:5178/v3.html?dino=triceratops&film=episode1&scene=forest&clip=1&spp=30&w=1920&h=1080`（`from=` と `to=` で、一部だけ描き直せる）
+4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`
+
 ## ナレーション（VOICEVOX）
 
 1. [VOICEVOX](https://voicevox.hiroshiba.jp/) を入れて起動する
@@ -89,7 +105,7 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 
 ナレーションの文章を変えたら、もう一度 `npm run voice`（だい2わ は `npm run voice:2`）を実行してください。シーンの時間を確かめるときは `node scripts/print-timeline.mjs episode2`。
 
-`public/voice/`・`public/cries/`・`public/real/`・`public/bgm/`・`public/se/` は git に入れていません。音声・なき声・「ほんもの」の映像は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
+`public/voice/`・`public/cries/`・`public/real/`・`public/film/`・`public/bgm/`・`public/se/` は git に入れていません。音声・なき声・「ほんもの」の映像は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
 
 ## BGM・効果音
 

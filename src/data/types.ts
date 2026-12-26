@@ -14,6 +14,11 @@ export type DinoEntry = {
   narration: string;
   /** あれば、ナレーションのあとに「ほんもの」の映像をはさむ */
   real?: RealClip;
+  /**
+   * 場面をはじめから終わりまで写した、リアルな映像（public の中の動画。1920x1080、30fps）。
+   * あれば、かわいい絵の代わりに使う。ないときは、かわいい場面のまま
+   */
+  film?: string;
 };
 
 /** 紹介の途中にはさむ、本物らしい恐竜の映像 */
@@ -91,6 +96,25 @@ export type RealTiming = {
   hasVoice: boolean;
 };
 
+/** リアルな映像の場面で、恐竜が見せ場の動きをする時間。from はシーンの頭から、cry と hits は from から数える */
+export type FilmAct = {
+  from: number;
+  length: number;
+  /** なき声を始めるフレーム */
+  cry: number;
+  /** ふきだしと効果音を出すフレーム（頭つきが当たるところなど） */
+  hits: number[];
+};
+
+/** リアルな映像の場面の時間。映像はこの時間に合わせて描く */
+export type FilmTiming = {
+  /** 恐竜が立ち止まるフレーム */
+  enter: number;
+  acts: [FilmAct, FilmAct];
+  /** 恐竜が去りはじめるフレーム */
+  exitStart: number;
+};
+
 export type SceneTiming = {
   key: string;
   from: number;
@@ -103,6 +127,8 @@ export type SceneTiming = {
   beats?: BeatTiming[];
   /** 途中に「ほんもの」の映像をはさむシーンだけ（duration は映像のぶんも入れた長さ） */
   real?: RealTiming;
+  /** リアルな映像を使うシーンだけ */
+  film?: FilmTiming;
 };
 
 /** なき声（cries/cries.json）。seconds は声の長さ、mouth は口の開き（0〜1）の折れ線 [[秒, 開き], ...] */

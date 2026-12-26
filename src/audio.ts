@@ -27,3 +27,5 @@ export const cryFile = (kind: DinoKind) => `cries/${kind}.wav`;
 export const CRY_VOLUME = 0.45;
 /** 「ほんもの」の映像の音の大きさ。ほえる声が、上のなき声と同じくらいに聞こえる */
 export const REAL_VOLUME = 0.55;
+/** リアルな場面の映像の音（足音と森の空気）の大きさ。なき声とナレーションのじゃまをしないくらい */
+export const FILM_VOLUME = 0.5;

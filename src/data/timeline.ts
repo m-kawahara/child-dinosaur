@@ -1,4 +1,4 @@
-import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, SceneTiming, VoiceDurations } from "./types";
+import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, FilmAct, SceneTiming, VoiceDurations } from "./types";
 
 export const ENTER_FRAMES = 75;
 export const EXIT_FRAMES = 60;
@@ -35,6 +35,21 @@ const STAGE_FRAMES_3D: Partial<Record<DinoKind, { enter: number; exit: number }>
 export const stageFrames = (dino: Pick<DinoEntry, "kind">) => STAGE_FRAMES_3D[dino.kind] ?? { enter: ENTER_FRAMES, exit: EXIT_FRAMES };
 const HOLD_AFTER_VOICE = 25;
 
+/**
+ * リアルな映像の場面の長さ（フレーム）。enter は出てきて止まるまで、exit は去りはじめてから終わりまで。
+ * acts はナレーションの前とあとの、見せ場の動き。動きの中身は experiments/realistic-trex/v3/clips.js の FILMS
+ */
+const FILMS: Partial<Record<DinoKind, { enter: number; exit: number; acts: [Omit<FilmAct, "from">, Omit<FilmAct, "from">] }>> = {
+  triceratops: {
+    enter: 180,
+    exit: 150,
+    acts: [
+      { length: 60, cry: 0, hits: [18] }, // 鼻をならして、1回つき上げる
+      { length: 130, cry: 50, hits: [62, 96] }, // 前足で土をかいて、2回つき上げる
+    ],
+  },
+};
+
 /** 「ほんもの」の映像の、まるい窓がひらく・とじる長さ。このあいだは、かわいい場面も見えて動いている */
 export const REAL_WIPE = 12;
 /** ナレーションが終わってから、「ほんもの」の窓がひらくまでの間 */
@@ -43,10 +58,13 @@ const REAL_GAP = 6;
 const REAL_VOICE_DELAY = REAL_WIPE;
 export const realVoiceKey = (dinoId: string) => `${dinoId}-real`;
 
+/** その回で使う映像のファイル（public の中の場所） */
+export const clipFilesOf = (episode: Episode): string[] => episode.dinos.flatMap((d) => [d.real?.file, d.film]).filter((f) => f !== undefined);
+
 // 音声がまだ無いときは文字数から長さを見積もる（子ども向けのゆっくりめ）
 const estimateSeconds = (text: string) => Math.max(2.5, text.replace(/\s/g, "").length * 0.17);
 
-/** clips は、public にある「ほんもの」の映像のファイル */
+/** clips は、public にある「ほんもの」の映像と、リアルな場面の映像のファイル */
 export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: number, cries: Cries = {}, clips: string[] = []) => {
   const voice = (key: string, text: string) => {
     const seconds = durations[key];
@@ -68,6 +86,17 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
 
   for (const dino of episode.dinos) {
     const v = voice(dino.id, dino.narration);
+    const film = dino.film && clips.includes(dino.film) ? FILMS[dino.kind] : undefined;
+    if (film) {
+      const [first, last] = film.acts;
+      const act = film.enter + ACTION_DELAY;
+      const voiceStart = act + first.length + CRY_GAP;
+      const encoreFrom = voiceStart + Math.max(v.voiceFrames, 4 * fps) + HOLD_AFTER_VOICE;
+      const exitStart = encoreFrom + last.length;
+      push(dino.id, voiceStart, v, exitStart + film.exit);
+      scenes[scenes.length - 1].film = { enter: film.enter, acts: [{ ...first, from: act }, { ...last, from: encoreFrom }], exitStart };
+      continue;
+    }
     const { enter, exit } = stageFrames(dino);
     // なき声があるときは「止まって鳴く → ナレーション → もう1回アクションして鳴く」。声がナレーションに重ならないように
     const cry = cries[dino.kind];

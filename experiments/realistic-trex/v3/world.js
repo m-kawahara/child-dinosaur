@@ -327,9 +327,10 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
  *          trees: 木の数, front: 手前にぼけて写る葉 [左右 -1〜1, 距離, 大きさ], logs: たおれた木 [左右, near からの距離, 長さ, 太さ, 向き] }
  * feet … 足あとの場所。はじめの press 個は、ふまれて土が暗くなる
  * wide … 大きくすると、大きな恐竜のために空き地を広げる。tall … 空から見えるように、木の先まで葉をつける
+ * lane … 恐竜が歩く道（z = 0）の、x のはじめと終わり。ここには何も生やさない
  * clear … { eye, path }。カメラ eye と、とぶ道 path のあいだに木を生やさない
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear, lane = [-9 * wide, 9 * wide] } = {}) {
   FEET = feet;
   WIDE = wide;
   const r = rng(seed);
@@ -390,7 +391,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
   };
   /** カメラと恐竜のあいだ、恐竜の通り道 */
   const blocked = (x, z, room) => {
-    if (Math.abs(z) < 2.2 * wide + room && x > -9 * wide - room && x < 9 * wide + room) return true;
+    if (Math.abs(z) < 2.2 * wide + room && x > lane[0] - room && x < lane[1] + room) return true;
     return views.some((v) => {
       const dx = x - v.pos[0], dz = z - v.pos[1], d = Math.hypot(dx, dz);
       let t = Math.atan2(dz, dx) - v.dir;
