@@ -249,6 +249,12 @@ const clipViews = ({ camera, seconds, cuts = [0], cutView }) => cuts.map((from, 
   return { ...mid, dir: mid.dir + (lo + hi) / 2, half: (hi - lo) / 2, near: Math.max(...list.map((v) => v.near)), ...CLIP_PLANTS, ...(Array.isArray(cutView) ? cutView[k] : cutView) };
 });
 
+/** カメラが動いて通る所（0.25 秒ごと） */
+const clipEyes = ({ camera, seconds, cuts }) => Array.from({ length: Math.ceil(seconds * 4) }, (_, i) => {
+  const { pos: [x, , z] } = camera(i / 4);
+  return { x, z, view: cuts.findLastIndex((t) => i / 4 >= t) };
+});
+
 /** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる。fps を小さくすると、試し描き用のあらい動きになる */
 async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
   const FPS = num("fps", clip.fps), W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * clip.seconds);
@@ -334,7 +340,7 @@ async function main() {
   if (forest) {
     status("森を作っています…");
     await new Promise((r) => setTimeout(r, 0));
-    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food, clear: clip.clear, lane: clip.lane }).userData.food;
+    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food, clear: clip.clear, eyes: clip.cuts ? clipEyes(clip) : [], lane: clip.lane }).userData.food;
     else if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる

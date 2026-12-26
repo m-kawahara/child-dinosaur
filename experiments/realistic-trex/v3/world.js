@@ -329,8 +329,10 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
  * wide … 大きくすると、大きな恐竜のために空き地を広げる。tall … 空から見えるように、木の先まで葉をつける
  * lane … 恐竜が歩く道（z = 0）の、x のはじめと終わり。ここには何も生やさない
  * clear … [{ eye, path }, ...]。カメラ eye と、とぶ道 path のあいだに木を生やさない
+ * eyes … [{ x, z, view }, ...]。カメラが動いて通る所と、views の何番目か。レンズのすぐ前をシダがふさがないように、まわりのシダを取りのぞく
+ *          （手前の葉 front は、そのカメラには写したいので、ほかのカメラのじゃまになるときだけ）
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear = [], lane = [-9 * wide, 9 * wide] } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear = [], eyes = [], lane = [-9 * wide, 9 * wide] } = {}) {
   FEET = feet;
   WIDE = wide;
   const r = rng(seed);
@@ -404,16 +406,19 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
   const fern = [fernTexture(11), fernTexture(12)];
   const shapes = [frondGeometry(1.05, 1.5, 0.3), frondGeometry(1.25, 2.0, 0.28), frondGeometry(0.85, 1.35, 0.34), frondGeometry(1.35, 1.6, 0.27)];
   const fronds = shapes.map(() => []);
-  const plant = (x, z, size, n, light = 1) => {
+  const plant = (x, z, size, n, light = 1, own) => {
     const y = groundHeight(x, z) - 0.02, a0 = r() * TAU;
+    // 取りのぞくシダも乱数は同じだけ使う（ほかの草や木の場所が変わらないように）
+    const drop = eyes.some((e) => e.view !== own && Math.hypot(x - e.x, z - e.z) < 0.5 + 1.4 * size);
     for (let i = 0; i < n; i++) {
       const inner = r(), l = size * (0.62 + 0.55 * r());
-      const old = r() < 0.12;
-      fronds[Math.floor(r() * 4)].push({
+      const old = r() < 0.12, list = fronds[Math.floor(r() * 4)];
+      const frond = {
         p: [x + 0.05 * size * (r() - 0.5), y, z + 0.05 * size * (r() - 0.5)],
         e: [(old ? 0.35 : -0.42 * inner) + 0.12, a0 + (i / n) * TAU + 0.5 * (r() - 0.5), 0.35 * (r() - 0.5)], s: [l, l, l],
         c: old ? [1.7 * light, 0.95 * light, 0.75 * light, 0.2] : green(light * (0.6 + 0.6 * r()), 0.5 * r()),
-      });
+      };
+      if (!drop) list.push(frond);
     }
   };
   const clumpy = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.55 + 2 * Math.sin(z * 0.37)) * Math.cos(z * 0.5 + 1.7);
@@ -431,9 +436,9 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     plant(x, z, 0.55 + 0.75 * r(), 9 + Math.floor(8 * r()));
   }
   // 手前：画面のすみに、大きくぼけて写りこむ葉
-  for (const v of views) for (const [side, d, size] of v.front ?? []) {
+  for (const [k, v] of views.entries()) for (const [side, d, size] of v.front ?? []) {
     const t = v.dir + v.half * side;
-    plant(v.pos[0] + d * Math.cos(t), v.pos[1] + d * Math.sin(t), size, 14, 0.8);
+    plant(v.pos[0] + d * Math.cos(t), v.pos[1] + d * Math.sin(t), size, 14, 0.8, k);
   }
 
   const stone = () => new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: stoneFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble } } });

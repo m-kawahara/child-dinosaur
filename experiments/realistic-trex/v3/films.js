@@ -124,7 +124,7 @@ function triceratops(m, b) {
 function brachiosaurus(m, b) {
   const [one, two] = b.acts, [v0, v1] = b.voice, cries = b.acts.map((a) => a.cry);
   const BITE = mix(v0, v1, 0.68), CHEW = [BITE + 0.95, two.cry - 0.35];
-  const NECK = onFrame(mix(v0, v1, 0.26)), FACE = onFrame(BITE - 1.35), CALL = onFrame(two.cry - 0.3), LEAVE = onFrame(b.go + 1.9);
+  const NECK = mix(v0, v1, 0.26), PAN = onFrame(mix(v0, v1, 0.1)), FACE = onFrame(BITE - 1.35), CALL = onFrame(two.cry - 0.3), LEAVE = onFrame(b.go + 1.9);
   const plan = planTrip(m, { stride: 1.9, stance: 0.71, cycle: 2.9, x: 0, stop: b.stop - 0.1, brake: 1.8, go: b.go + 0.3, ramp: 1.8 });
   const up = NECK + 0.2;
   const pose = brachioPose(m, plan, {
@@ -141,12 +141,12 @@ function brachiosaurus(m, b) {
     [0, handheld([
       { t: 0, pos: [21.5, 1.5, 20.0], target: [-1.6, 5.7, 0], fov: 34 },
       { t: b.stop, pos: [20.4, 1.6, 18.6], target: [1.6, 6.2, 0], fov: 33 },
-      { t: NECK, pos: [20.0, 1.7, 18.0], target: [2.2, 6.4, 0], fov: 32.5 },
+      { t: PAN, pos: [20.0, 1.7, 18.0], target: [2.2, 6.4, 0], fov: 32.5 },
     ], { shake: 1.5, jolt })],
-    // 2：ながい首にそって、下から上へ
-    [NECK, handheld([
-      { t: NECK, pos: [14.6, 2.2, 12.8], target: [3.4, 5.2, 0.2], fov: 27 },
-      { t: NECK + 0.5, pos: [14.6, 2.25, 12.8], target: [3.6, 5.6, 0.2], fov: 27 },
+    // 2：ながい首にそって、下から上へ、ゆっくり
+    [PAN, handheld([
+      { t: PAN, pos: [14.6, 2.2, 12.8], target: [3.4, 5.2, 0.2], fov: 27 },
+      { t: PAN + 0.3, pos: [14.6, 2.25, 12.8], target: [3.5, 5.3, 0.2], fov: 27 },
       { t: FACE, pos: [14.4, 2.6, 12.6], target: [6.9, 10.6, 0.2], fov: 29 },
     ], { shake: 1.2 })],
     // 3：顔の高さから、葉をむしゃむしゃ
@@ -166,7 +166,7 @@ function brachiosaurus(m, b) {
     ], { shake: 1.4, jolt })],
   );
   return {
-    seconds: b.seconds, cuts: [0, NECK, FACE, CALL, LEAVE], cutView: [{ trees: 84, logs: [] }, { trees: 30, front: [], logs: [] }, { trees: 30, front: [], logs: [] }, { trees: 50, front: [], logs: [] }, { trees: 60, front: [], logs: [] }], lane: [-22, 24],
+    seconds: b.seconds, cuts: [0, PAN, FACE, CALL, LEAVE], cutView: [{ trees: 84, logs: [] }, { trees: 30, front: [], logs: [] }, { trees: 30, front: [], logs: [] }, { trees: 50, front: [], logs: [] }, { trees: 60, front: [], logs: [] }], lane: [-22, 24],
     prints: plan.prints, pose, camera, apply: applyQuad, plan,
     food: { trunk: [tip[0] + 1.5, tip[2] - 4.6], tip }, props: brachioBranch(m, pose, chew),
     sounds: { steps: footsteps(plan, 0.6, 0.7) },
