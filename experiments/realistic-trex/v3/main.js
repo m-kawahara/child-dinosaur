@@ -15,6 +15,7 @@
 // 形だけ見るとき  /v3.html?views=side,front34,head,mouth　　動きだけ見るとき  /v3.html?scene=forest&clip=sheet&spp=8&w=384&h=216&cols=6
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
+import { CLIPS } from "./clips.js";
 import { Engine } from "./engine.js";
 import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
@@ -28,6 +29,7 @@ const status = (s) => {
   document.getElementById("status").textContent = s;
   document.title = s;
 };
+const mix = (a, b, t) => a + (b - a) * t;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 async function save(canvas, name, type = "image/png") {
@@ -232,11 +234,23 @@ const cubeMaterial = (engine) => {
   });
 };
 
+const STUDIO_LOOK = () => ({ exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 });
 const FOREST_LOOK = () => ({ exposure: num("exposure", 2.6), contrast: num("contrast", 1.75), saturation: num("sat", 1.15), levels: [0.012, 0.8], bloom: 0.1, vignette: 0.3 });
 
-/** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる */
-async function renderClip(engine, trex, canvas) {
-  const W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * SECONDS);
+/** 動画の森の、手前の草とたおれた木 */
+const CLIP_PLANTS = { gap: 9, trees: 96, front: CLIP_VIEW.front, logs: CLIP_VIEW.logs };
+/** カメラが動く範囲を、ぜんぶ含む幅で森を作る */
+const clipViews = ({ camera, seconds, cuts = [0], cutView }) => cuts.map((from, k) => {
+  const to = (cuts[k + 1] ?? seconds) - 1e-3; // カメラを切りかえるときは、それぞれの向きに森を作る
+  const list = Array.from({ length: 13 }, (_, i) => shotView(camera(mix(from, to, i / 12)))), mid = list[6];
+  const off = (v) => v.dir - mid.dir - 2 * Math.PI * Math.round((v.dir - mid.dir) / (2 * Math.PI));
+  const lo = Math.min(...list.map((v) => off(v) - v.half)), hi = Math.max(...list.map((v) => off(v) + v.half));
+  return { ...mid, dir: mid.dir + (lo + hi) / 2, half: (hi - lo) / 2, near: Math.max(...list.map((v) => v.near)), ...CLIP_PLANTS, ...cutView };
+});
+
+/** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる。fps を小さくすると、試し描き用のあらい動きになる */
+async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
+  const FPS = num("fps", clip.fps), W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * clip.seconds);
   const sheet = q.get("clip") === "sheet";
   const frames = sheet ? (q.get("frames") ?? "0,12,24,36,48,60,72,84,96,108,118,124,130,140,156,172,184,200").split(",").map(Number) : Array.from({ length: num("to", total) - num("from", 0) }, (_, i) => i + num("from", 0));
   const cols = sheet ? num("cols", 3) : 1;
@@ -245,26 +259,29 @@ async function renderClip(engine, trex, canvas) {
   const eye = V(0, 0, 0), t0 = performance.now();
   let saving = Promise.resolve();
   const put = (t) => {
-    const { x, pose } = clipPose(trex, t);
-    trex.group.position.x = x;
-    applyPose(trex, pose);
-    return x;
+    const p = clip.pose(t);
+    trex.group.position.set(p.x, p.y ?? 0, p.z ?? 0);
+    trex.group.rotation.y = p.heading ?? 0;
+    if (food) clip.props(food, t);
+    clip.apply(trex, p.pose);
+    return p;
   };
   for (let i = 0; i < frames.length; i++) {
     const t = frames[i] / FPS;
-    const x = put(t + 0.25 / FPS);
+    const now = put(t + 0.25 / FPS);
     trex.group.updateMatrixWorld(true);
     trex.eyes[0].getWorldPosition(eye);
-    const cam = clipCamera(t);
+    const cam = clip.camera(t);
     // ピントは目に。影の計算は、体のまわりだけ細かく
     const p = V(...cam.pos), axis = V(...cam.target).sub(p).normalize();
     cam.focus = eye.clone().sub(p).dot(axis) + 0.35;
-    engine.focus = { center: V(x - 0.8, 1.9, 0), radius: 7.8, depth: 40 };
+    cam.aperture *= forest ? num("lens", 1) : 0; // 重ねる回数が少ない試し描きでは、ぼけを小さくする
+    engine.focus = clip.focus(now);
     await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (0.5 * s) / FPS), syncEvery: 8 });
-    engine.output(FOREST_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
+    engine.output(forest ? FOREST_LOOK() : STUDIO_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
     if (!sheet) {
       await saving; // 前のコマの保存を待つあいだに、このコマを描いておく
-      saving = save(canvas, `v3-f${String(frames[i]).padStart(4, "0")}`, "image/jpeg");
+      saving = save(canvas, `${name}-f${String(frames[i]).padStart(4, "0")}`, "image/jpeg");
       await new Promise((r) => setTimeout(r, 0));
     }
     status(`${i + 1}/${frames.length} コマ（${((performance.now() - t0) / 1000).toFixed(0)} 秒）`);
@@ -303,19 +320,27 @@ async function main() {
   if (room.haze) engine.u.uFog.value.x *= room.haze; // 遠くから写すので、かすみをうすくする
   engine.u.uGoboShift.value.set(...(q.get("shift") ?? "8,0").split(",").map(Number));
   engine.u.uCanopy.value.set(...(light.canopy ?? [0, 0]));
+  const room0 = room.focus ?? { radius: 7.6, depth: 40 };
+  const make = q.has("clip") && CLIPS[dino];
+  // 動画：ティラノは clip.js、ほかの恐竜は clips.js
+  let food;
+  const clip = make
+    ? { fps: 30, focus: (p) => ({ ...room0, center: V(...p.focus) }), ...make(trex) }
+    : { fps: FPS, seconds: SECONDS, pose: (t) => clipPose(trex, t), apply: applyPose, camera: clipCamera, focus: (p) => ({ center: V(p.x - 0.8, 1.9, 0), radius: 7.8, depth: 40 }) };
   if (forest) {
     status("森を作っています…");
     await new Promise((r) => setTimeout(r, 0));
-    if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
+    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food }).userData.food;
+    else if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
-      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), wide: room.wide, tall: room.tall });
+      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), press: 4, wide: room.wide, tall: room.tall });
     }
   } else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
 
-  if (q.has("clip")) return renderClip(engine, trex, canvas);
+  if (q.has("clip")) return renderClip(engine, trex, canvas, clip, { forest, food, name: make ? `v3-${dino}` : "v3" });
   let pose = { jaw: num("jaw", trex.quad ? 0 : 0.13) };
   if (trex.fly) {
     trex.group.position.y = forest ? room.up : 0;
@@ -345,7 +370,7 @@ async function main() {
     const near = /^(head|mouth|foot|arm|eye|portrait)/.test(names[i]);
     engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : (forest && room.focus) || { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
     await engine.render(view, { passes: spp, sunSize: 0.03, onProgress: (a, b) => status(`${names[i]} ${a}/${b}`) });
-    engine.output(forest ? FOREST_LOOK() : { exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 }, [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
+    engine.output(forest ? FOREST_LOOK() : STUDIO_LOOK(), [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
   }
   await save(canvas, q.get("save") ?? "v3-sheet");
   status(`できました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）`);
