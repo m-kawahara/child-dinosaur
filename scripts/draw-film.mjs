@@ -105,7 +105,7 @@ for (let i = 0; !(await fetch(`${url}/v3.html`).then((r) => r.ok, () => false));
   await sleep(200);
 }
 
-/** ページを開いて、from から to の前までのコマを描く。返すのは、1コマの秒数（はじめのコマは、準備の時間が入るので数えない） */
+/** ページを開いて、from から to の前までのコマを描く。返すのは、描けたコマの数と、1コマの秒数 */
 async function draw({ part, query }, from, to) {
   const q = new URLSearchParams({ dino: part, film: EPISODE, scene: "forest", clip: "1", ...query, from, to });
   page = spawn(browser, [
@@ -115,20 +115,22 @@ async function draw({ part, query }, from, to) {
     ...(args.cpu ? ["--headless", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : []),
   ], { stdio: "ignore" });
   // 新しいコマが、patience 秒のあいだできなければ、開き直す（窓を閉じられたときは、早めに）
-  let next = from, first = 0, last = Date.now(), patience = args.cpu ? 1200 : 240;
+  const saved = [];
+  let next = from, last = Date.now(), patience = args.cpu ? 1200 : 240;
   const gone = new Promise((r) => page.once("exit", r)).then(() => (patience = 30));
   while (next < to && (Date.now() - last) / 1000 < patience) {
     await sleep(args.sample ? 50 : 500);
     while (next < to && whole(file(part, next))) {
-      last = Date.now();
-      first ||= last;
+      saved.push((last = Date.now()));
       next++;
     }
   }
   page.kill();
   await Promise.race([gone, sleep(5000)]);
   await sleep(500);
-  return { done: next - from, seconds: next - from > 1 ? (last - first) / (next - from - 1) / 1000 : undefined };
+  // コマは、次のコマを描き終わるころに保存される。最後の1コマだけは、すぐあとに保存されるので、時間に入れない
+  const n = saved.length - 2;
+  return { done: next - from, seconds: n > 0 ? (saved[n] - saved[0]) / n / 1000 : undefined };
 }
 
 if (args.sample) {
