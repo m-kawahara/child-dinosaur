@@ -45,6 +45,18 @@ export function soundTrack(seconds) {
       add(at, make(0.4, (t) => Math.sin(TAU * (95 * t + 5 * (1 - Math.exp(-18 * t)))) * Math.exp(-12 * t) * Math.min(1, t * 250)), 0.34 * gain);
       add(at + 0.01, low(make(0.4, (t) => noise() * Math.exp(-11 * t) * Math.min(1, t * 90)), 1500), 0.42 * gain);
     },
+    /** ティラノがほえる声。もとは、動画で使っている声（cry は readWav で読んだもの）。低くして重ね、体の大きさを出す */
+    roar(at, { rate, samples }) {
+      /** 速さを変えて読む（遅くすると、低く長くなる） */
+      const pitched = (speed) => make((samples.length / rate / speed) * 0.98, (t) => {
+        const p = t * rate * speed, i = Math.floor(p);
+        return (samples[i] ?? 0) + ((samples[i + 1] ?? 0) - (samples[i] ?? 0)) * (p - i);
+      });
+      add(at, pitched(0.8), 0.62);
+      add(at + 0.02, low(pitched(0.56), 900), 0.75);
+      // 森にひびいて返ってくる声
+      for (const [d, g] of [[0.19, 0.12], [0.34, 0.09], [0.53, 0.06], [0.78, 0.035]]) add(at + d, low(pitched(0.8), 1500), g);
+    },
     /** 森の空気：遠い風と、かすかな虫の声 */
     forest() {
       const wind = low(low(make(seconds, () => noise()), 420), 700);

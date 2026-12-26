@@ -37,15 +37,47 @@ const HOLD_AFTER_VOICE = 25;
 
 /**
  * リアルな映像の場面の長さ（フレーム）。enter は出てきて止まるまで、exit は去りはじめてから終わりまで。
- * acts はナレーションの前とあとの、見せ場の動き。動きの中身は experiments/realistic-trex/v3/clips.js の FILMS
+ * acts はナレーションの前とあとの、見せ場の動き。動きの中身は experiments/realistic-trex/v3/films.js
  */
 const FILMS: Partial<Record<DinoKind, { enter: number; exit: number; acts: [Omit<FilmAct, "from">, Omit<FilmAct, "from">] }>> = {
+  trex: {
+    enter: 180,
+    exit: 150,
+    acts: [
+      { length: 64, cry: 14, hits: [14] }, // 息をすって、ほえる
+      { length: 92, cry: 22, hits: [22] }, // もういちど、ほえる
+    ],
+  },
   triceratops: {
     enter: 180,
     exit: 150,
     acts: [
       { length: 60, cry: 0, hits: [18] }, // 鼻をならして、1回つき上げる
       { length: 130, cry: 50, hits: [62, 96] }, // 前足で土をかいて、2回つき上げる
+    ],
+  },
+  brachiosaurus: {
+    enter: 190,
+    exit: 170,
+    acts: [
+      { length: 70, cry: 8, hits: [] }, // 首を上げて鳴く。葉は、ナレーションのあいだに食べはじめる
+      { length: 140, cry: 72, hits: [4] }, // むしゃむしゃ食べて、もういちど鳴く
+    ],
+  },
+  stegosaurus: {
+    enter: 180,
+    exit: 150,
+    acts: [
+      { length: 70, cry: 0, hits: [30] }, // しっぽを大きくふる
+      { length: 126, cry: 6, hits: [32, 70] }, // もういちど、何回もふる
+    ],
+  },
+  pteranodon: {
+    enter: 120,
+    exit: 140,
+    acts: [
+      { length: 40, cry: 8, hits: [] }, // 大きく曲がりながら鳴く
+      { length: 76, cry: 30, hits: [58] }, // 急降下して、カメラのすぐ上を通りすぎる
     ],
   },
 };

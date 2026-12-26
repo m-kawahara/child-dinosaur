@@ -5,10 +5,16 @@ import { ActionBubble } from "../components/ActionBubble";
 import { SceneProgress, Telop } from "../components/Telop";
 import type { AudioAvailability, DinoEntry, DinoKind, FilmTiming, SceneTiming } from "../data/types";
 
-/** ふきだしの文字と場所（頭つきのときの頭と重ならない、背中の上） */
+/** ふきだしの文字と場所（そのときの頭と重ならない所） */
 const BUBBLES: Partial<Record<DinoKind, { text: string; left: number; top: number; tail: "left" | "right" }>> = {
+  trex: { text: "ガオーッ！", left: 340, top: 90, tail: "right" },
   triceratops: { text: "ドーン！", left: 470, top: 84, tail: "right" },
+  brachiosaurus: { text: "もぐもぐ", left: 130, top: 110, tail: "right" },
+  stegosaurus: { text: "ブンブン！", left: 170, top: 110, tail: "right" },
+  pteranodon: { text: "ビューン！", left: 1150, top: 110, tail: "left" },
 };
+/** なき声が映像の音に入っている恐竜（リアルなすがたに合わせて、低くひびく声にしてある） */
+const CRY_IN_FILM: DinoKind[] = ["trex"];
 /** ふきだしが出ている長さ（フレーム） */
 const BUBBLE_FRAMES = 30;
 
@@ -55,7 +61,7 @@ export const FilmScene: React.FC<{
             </Sequence>
           ))
         : null}
-      {audio.cries[dino.kind]
+      {audio.cries[dino.kind] && !CRY_IN_FILM.includes(dino.kind)
         ? acts.map((a) => (
             <Sequence key={a.from} from={a.from + a.cry} layout="none">
               <Audio src={staticFile(cryFile(dino.kind))} volume={CRY_VOLUME} />

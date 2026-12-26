@@ -78,16 +78,18 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 
 ## リアルな場面の映像
 
-だい1わは、かわいい絵を、リアルな映像に少しずつ置きかえている途中です（いまはトリケラトプスの場面だけ）。場面のはじめから終わりまでを1本の映像にして、その上に名前・ふきだし・声・効果音を重ねます。映像のファイルがないときは、前と同じかわいい場面になります。
+だい1わは、かわいい絵を、リアルな映像に少しずつ置きかえている途中です（いまは5ひきの場面。オープニングとエンディングはまだ）。場面のはじめから終わりまでを1本の映像にして、その上に名前・ふきだし・声・効果音を重ねます。映像のファイルがないときは、前と同じかわいい場面になります。
 
 - 映像は `public/film/episode1/<恐竜>.mp4`（1920x1080、30fps、足音と森の音つき）。`src/data/<回>.ts` の恐竜の `film` に場所を書く
 - 場面の時間（出てくる・見せ場・去る長さ）は `src/data/timeline.ts` の `FILMS`。ナレーションの長さで変わるので、**先に `npm run voice` と `npm run cries` をしてから描く**。声を作り直して長さが変わったら、映像も描き直す
-- 動きとカメラは `experiments/realistic-trex/v3/clips.js` の `FILMS`、歩き方は `motion.js`
+- 場面ごとの流れとカメラは `experiments/realistic-trex/v3/films.js`、恐竜ごとの動きは `clips.js`（ティラノサウルスは `clip.js` の歩き方とほえ方を、時間だけ変えて使う）、歩き方は `motion.js`
+- ティラノサウルスのほえる声は、映像の音に入っている（なき声を低くひびくようにしたもの）。ほかの恐竜のなき声は、`src/scenes/FilmScene.tsx` が重ねる
+- リアルな場面の映像がある恐竜では、上の「ほんもの」の映像は、はさまない
 - 名前は、恐竜の頭にかからないように左下に出す（`src/components/Telop.tsx` の `corner`）。ふきだしの場所は `src/scenes/FilmScene.tsx` の `BUBBLES`
 
-作り方（トリケラトプスの場面）：
+作り方（トリケラトプスの場面。ほかの恐竜は、名前を `trex`・`brachiosaurus`・`stegosaurus`・`pteranodon` に変える）：
 
-1. 体を作る：`node experiments/realistic-trex/v3/build.mjs --dino=triceratops`
+1. 体を作る：`node experiments/realistic-trex/v3/build.mjs --dino=triceratops`（ティラノサウルスだけは `--dino` を書かない）
 2. サーバーを動かす：`node experiments/realistic-trex/serve.mjs`
 3. ブラウザで開いて、コマを描く：`http://localhost:5178/v3.html?dino=triceratops&film=episode1&scene=forest&clip=1&spp=30&w=1920&h=1080`（`from=` と `to=` で、一部だけ描き直せる）
 4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`

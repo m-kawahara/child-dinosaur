@@ -328,9 +328,9 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
  * feet … 足あとの場所。はじめの press 個は、ふまれて土が暗くなる
  * wide … 大きくすると、大きな恐竜のために空き地を広げる。tall … 空から見えるように、木の先まで葉をつける
  * lane … 恐竜が歩く道（z = 0）の、x のはじめと終わり。ここには何も生やさない
- * clear … { eye, path }。カメラ eye と、とぶ道 path のあいだに木を生やさない
+ * clear … [{ eye, path }, ...]。カメラ eye と、とぶ道 path のあいだに木を生やさない
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear, lane = [-9 * wide, 9 * wide] } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear = [], lane = [-9 * wide, 9 * wide] } = {}) {
   FEET = feet;
   WIDE = wide;
   const r = rng(seed);
@@ -479,11 +479,11 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
       }
     };
     const spots = [];
-    const hides = (x, z) => clear?.path.some(([px, pz]) => {
-      const ax = px - clear.eye[0], az = pz - clear.eye[1], d = Math.hypot(ax, az), bx = x - clear.eye[0], bz = z - clear.eye[1];
+    const hides = (x, z) => clear.some(({ eye, path }) => path.some(([px, pz]) => {
+      const ax = px - eye[0], az = pz - eye[1], d = Math.hypot(ax, az), bx = x - eye[0], bz = z - eye[1];
       const along = (bx * ax + bz * az) / d;
       return along > 0 && along < d + 7 && Math.abs(bx * az - bz * ax) / d < 4.2;
-    });
+    }));
     const gap = (x, z) => views.some((v) => {
       const dx = x - v.pos[0], dz = z - v.pos[1], t = Math.atan2(dz, dx) - v.dir;
       const side = (t - TAU * Math.round(t / TAU)) / v.half;

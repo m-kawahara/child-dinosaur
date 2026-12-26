@@ -15,7 +15,8 @@
 // 形だけ見るとき  /v3.html?views=side,front34,head,mouth　　動きだけ見るとき  /v3.html?scene=forest&clip=sheet&spp=8&w=384&h=216&cols=6
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
-import { CLIPS, filmBeats, FILMS } from "./clips.js";
+import { CLIPS } from "./clips.js";
+import { filmBeats, FILMS } from "./films.js";
 import { Engine } from "./engine.js";
 import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
@@ -299,7 +300,7 @@ async function main() {
   const engine = new Engine(canvas, num("shadow", 2048));
   const tex = { pebble: pebbleTexture(1024, 40, 7), wrinkle: wrinkleTexture(1024, 7, 21), noise: noiseTexture(512, 3) };
   const dino = (q.get("dino") ?? "").replace(/[^a-z]/g, ""); // 書かなければティラノ
-  const trex = await loadTrex(engine, tex, "/model/", dino || "model");
+  const trex = await loadTrex(engine, tex, "/model/", !dino || dino === "trex" ? "model" : dino);
   trex.quad = Boolean(trex.bones["finger.R"]);
   trex.fly = Boolean(trex.bones["wing1.R"]);
   Object.assign(VIEWS, DINO_VIEWS[dino]);
@@ -325,7 +326,7 @@ async function main() {
   // 動画：film=episode1 なら、だい1わの場面（時間はサーバーが timeline.ts から計算する）。なければ、動きの試し映像
   const film = q.get("film"), beats = film && filmBeats(await fetch(`/film/${film}/${dino}.json`).then((r) => r.json()));
   const make = q.has("clip") && (film ? (m) => FILMS[dino](m, beats) : CLIPS[dino]);
-  // ティラノの動きは clip.js、ほかの恐竜は clips.js
+  // ティラノの試し映像は clip.js、ほかの恐竜は clips.js、だい1わの場面は films.js
   let food;
   const clip = make
     ? { fps: 30, focus: (p) => ({ ...room0, ...(p.radius && { radius: p.radius }), center: V(...p.focus) }), ...make(trex) }
