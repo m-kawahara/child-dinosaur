@@ -3,6 +3,7 @@ import { AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile } from "remot
 import { ACTION_SE, CRY_VOLUME, cryFile, FILM_VOLUME, SE_FILES, voiceFile } from "../audio";
 import { ActionBubble } from "../components/ActionBubble";
 import { SceneProgress, Telop } from "../components/Telop";
+import { CRY_IN_FILM } from "../data/timeline";
 import type { AudioAvailability, DinoEntry, DinoKind, FilmTiming, SceneTiming } from "../data/types";
 
 /** ふきだしの文字と場所（そのときの頭と重ならない所） */
@@ -13,8 +14,6 @@ const BUBBLES: Partial<Record<DinoKind, { text: string; left: number; top: numbe
   stegosaurus: { text: "ブンブン！", left: 170, top: 110, tail: "right" },
   pteranodon: { text: "ビューン！", left: 200, top: 64, tail: "right" },
 };
-/** なき声が映像の音に入っている恐竜（リアルなすがたに合わせて、低くひびく声にしてある） */
-const CRY_IN_FILM: DinoKind[] = ["trex"];
 /** ふきだしが出ている長さ（フレーム） */
 const BUBBLE_FRAMES = 30;
 

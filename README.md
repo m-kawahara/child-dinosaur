@@ -20,7 +20,7 @@ npm run thumbnail:2 # out/thumb2.png
 
 ## 3D の恐竜
 
-恐竜はオープニング・本編・エンディング・サムネイルとも 3D で描きます（本編は `src/scenes/Dino3DScene.tsx`、オープニングとエンディングの並び方は `src/scenes/lineup.ts`）。`src/dinos/` の SVG の恐竜は、3D のない種類のときだけ使います。
+恐竜はオープニング・本編・エンディング・サムネイルとも 3D で描きます（だい1わは、下の「リアルな場面の映像」があれば、そちらを使います。本編は `src/scenes/Dino3DScene.tsx`、オープニングとエンディングの並び方は `src/scenes/lineup.ts`）。`src/dinos/` の SVG の恐竜は、3D のない種類のときだけ使います。
 
 最初に一度 `npm run dinos` を実行してください。`public/models/` に恐竜ごとの `.bin` と `.json` ができます（1ぴき10秒ほど）。1ぴきだけ作り直すときは `npm run dinos -- triceratops` のように名前をつけます。作り直せるので git には入れていません。
 
@@ -78,11 +78,12 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 
 ## リアルな場面の映像
 
-だい1わは、かわいい絵を、リアルな映像に少しずつ置きかえている途中です（いまは5ひきの場面。オープニングとエンディングはまだ）。場面のはじめから終わりまでを1本の映像にして、その上に名前・ふきだし・声・効果音を重ねます。映像のファイルがないときは、前と同じかわいい場面になります。
+だい1わは、オープニング・5ひきの場面・エンディング・サムネイルを、リアルな映像と絵にできます。場面のはじめから終わりまでを1本の映像にして、その上に題名・名前・ふきだし・声・効果音を重ねます。映像や絵のファイルがない所は、前と同じかわいい絵になります。
 
-- 映像は `public/film/episode1/<恐竜>.mp4`（1920x1080、30fps、足音と森の音つき）。`src/data/<回>.ts` の恐竜の `film` に場所を書く
-- 場面の時間（出てくる・見せ場・去る長さ）は `src/data/timeline.ts` の `FILMS`。ナレーションの長さで変わるので、**先に `npm run voice` と `npm run cries` をしてから描く**。声を作り直して長さが変わったら、映像も描き直す
-- 場面ごとの流れとカメラは `experiments/realistic-trex/v3/films.js`、恐竜ごとの動きは `clips.js`（ティラノサウルスは `clip.js` の歩き方とほえ方を、時間だけ変えて使う）、歩き方は `motion.js`
+- 映像は `public/film/episode1/<恐竜>.mp4`（1920x1080、30fps、足音と森の音つき）。`src/data/<回>.ts` の恐竜と `opening`・`ending` の `film` に場所を書く
+- サムネイルの絵は `public/film/episode1/thumbnail.jpg`（1920x1080）。場所は `src/data/<回>.ts` の `thumbnail`。題名などの文字は `src/Thumbnail.tsx` が重ねる
+- 場面の時間（出てくる・見せ場・去る長さ）は `src/data/timeline.ts` の `FILMS`。オープニングでみんなが止まる時刻は `PARADE_ARRIVE`、エンディングで1ぴきずつ鳴く間は `ENDING_ACTION_GAP`。ナレーションの長さで変わるので、**先に `npm run voice` と `npm run cries` をしてから描く**。声を作り直して長さが変わったら、映像も描き直す
+- 場面ごとの流れとカメラは `experiments/realistic-trex/v3/films.js`、恐竜ごとの動きは `clips.js`（ティラノサウルスは `clip.js` の歩き方とほえ方を、時間だけ変えて使う）、歩き方は `motion.js`。5ひきがそろう映像（オープニング・エンディング・サムネイル）の並び方・カメラは `group.js`
 - ティラノサウルスのほえる声は、映像の音に入っている（なき声を低くひびくようにしたもの）。ほかの恐竜のなき声は、`src/scenes/FilmScene.tsx` が重ねる
 - リアルな場面の映像がある恐竜では、上の「ほんもの」の映像は、はさまない
 - 名前は、恐竜の頭にかからないように左下に出す（`src/components/Telop.tsx` の `corner`）。ふきだしの場所は `src/scenes/FilmScene.tsx` の `BUBBLES`
@@ -93,6 +94,8 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 2. サーバーを動かす：`node experiments/realistic-trex/serve.mjs`
 3. ブラウザで開いて、コマを描く：`http://localhost:5178/v3.html?dino=triceratops&film=episode1&scene=forest&clip=1&spp=30&w=1920&h=1080`（`from=` と `to=` で、一部だけ描き直せる）
 4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`
+
+オープニングとエンディングは、5ひき全部の体（1）を作ってから、3 と 4 の恐竜の名前を `opening`・`ending` に変えます。サムネイルは `dino=thumbnail` で1コマだけ描き（`spp=60&shadow=4096` くらいまで上げてよい）、4 の名前を `thumbnail` にすると、絵が `public/film/episode1/thumbnail.jpg` に入ります。そのあと `npm run thumbnail` で文字を重ねます。
 
 ## ナレーション（VOICEVOX）
 

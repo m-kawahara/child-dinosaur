@@ -17,6 +17,7 @@ import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
 import { CLIPS } from "./clips.js";
 import { filmBeats, FILMS } from "./films.js";
+import { GROUPS } from "./group.js";
 import { Engine } from "./engine.js";
 import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
@@ -135,12 +136,17 @@ const DINO_SHOTS = {
     portrait: { pos: [12.6, 10.2, 13.6], target: [7.6, 10.85, 0.3], fov: 10, focus: 14, aperture: 0.06 },
   },
 };
-/** 森を作るための、カメラの向きと写る幅 */
+const MORNING_PLAIN = { wide: 2.2, open: [75, 120], haze: 0.42, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7), canopy: [0, 0.97] } };
 /** 大きな恐竜のために、空き地と、影を細かく計算する範囲を広げる */
 const DINO_ROOM = {
+  // みんながそろう、広い野原。オープニングは朝、エンディングは夕方
+  ending: { wide: 2.2, open: [75, 120], haze: 0.42, cloud: 0.75, light: { sunDir: sunAt(152, 13), sunColor: V(12.5, 6.4, 2.9), zenith: V(0.15, 0.17, 0.34), horizon: V(0.88, 0.43, 0.21), glow: V(2.2, 0.95, 0.4), fogColor: V(0.2, 0.125, 0.1), canopy: [0, 0.97] } },
+  opening: MORNING_PLAIN,
+  thumbnail: MORNING_PLAIN,
   pteranodon: { wide: 1.8, open: [13, 25], haze: 0.6, up: 20.6, tall: true, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7) }, focus: { center: V(0.2, 23.8, 0), radius: 4.2, depth: 50 } },
   brachiosaurus: { wide: 1.8, open: [13, 25], haze: 0.55, focus: { center: V(-0.6, 5.6, 0), radius: 13.6, depth: 60 } },
 };
+/** 森を作るための、カメラの向きと写る幅 */
 const shotView = ({ pos, target, fov, front, logs, gap }) => {
   const dx = target[0] - pos[0], dz = target[2] - pos[2];
   return { pos: [pos[0], pos[2]], dir: Math.atan2(dz, dx), half: Math.atan(Math.tan((fov / 2) * deg) * (16 / 9)) + 0.03, near: Math.hypot(pos[0], pos[2]) + 2, front, logs, gap };
@@ -264,16 +270,17 @@ async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
   const cols = sheet ? num("cols", 3) : 1;
   engine.renderer.setSize(W * cols, H * (sheet ? Math.ceil(frames.length / cols) : 1), false);
   engine.resize(W, H);
-  const eye = V(0, 0, 0), t0 = performance.now();
+  const eye = V(0, 0, 0), t0 = performance.now(), actors = clip.actors ?? [{ m: trex, pose: clip.pose, apply: clip.apply }];
   let saving = Promise.resolve();
-  const put = (t) => {
-    const p = clip.pose(t);
-    trex.group.position.set(p.x, p.y ?? 0, p.z ?? 0);
-    trex.group.rotation.y = p.heading ?? 0;
+  /** t 秒のポーズにする。返すのは、1ぴき目のポーズ */
+  const put = (t) => actors.map(({ m, pose, apply }) => {
+    const p = pose(t);
+    m.group.position.set(p.x, p.y ?? 0, p.z ?? 0);
+    m.group.rotation.y = p.heading ?? 0;
     if (food) clip.props(food, t);
-    clip.apply(trex, p.pose);
+    apply(m, p.pose);
     return p;
-  };
+  })[0];
   for (let i = 0; i < frames.length; i++) {
     const t = frames[i] / FPS;
     const now = put(t + 0.25 / FPS);
@@ -306,9 +313,13 @@ async function main() {
   const engine = new Engine(canvas, num("shadow", 2048));
   const tex = { pebble: pebbleTexture(1024, 40, 7), wrinkle: wrinkleTexture(1024, 7, 21), noise: noiseTexture(512, 3) };
   const dino = (q.get("dino") ?? "").replace(/[^a-z]/g, ""); // 書かなければティラノ
-  const trex = await loadTrex(engine, tex, "/model/", !dino || dino === "trex" ? "model" : dino);
-  trex.quad = Boolean(trex.bones["finger.R"]);
-  trex.fly = Boolean(trex.bones["wing1.R"]);
+  const load = async (kind) => {
+    const m = await loadTrex(engine, tex, "/model/", !kind || kind === "trex" ? "model" : kind);
+    return Object.assign(m, { quad: Boolean(m.bones["finger.R"]), fly: Boolean(m.bones["wing1.R"]) });
+  };
+  // みんながそろう映像（group.js）では、5ひきを全部読む
+  const kinds = GROUPS[dino] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [dino], loaded = await Promise.all(kinds.map(load)), trex = loaded[0];
+  trex.cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
   Object.assign(VIEWS, DINO_VIEWS[dino]);
   Object.assign(SHOTS, DINO_SHOTS[dino]);
   window.__t = { engine, trex, THREE };
@@ -340,7 +351,7 @@ async function main() {
   if (forest) {
     status("森を作っています…");
     await new Promise((r) => setTimeout(r, 0));
-    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food, clear: clip.clear, eyes: clip.cuts ? clipEyes(clip) : [], lane: clip.lane }).userData.food;
+    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food, clear: clip.clear, eyes: clip.cuts ? clipEyes(clip) : [], plain: clip.plain, lane: clip.lane }).userData.food;
     else if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる

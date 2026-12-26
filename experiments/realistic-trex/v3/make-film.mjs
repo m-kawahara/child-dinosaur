@@ -1,12 +1,14 @@
 // だい1わの、リアルな場面の映像をまとめる：足音と森の音を作り、描き終わったコマと合わせる。
 // 使い方: node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops → public/film/episode1/triceratops.mp4
+//         オープニングとエンディングは、恐竜の名前の代わりに opening・ending、サムネイルの絵は thumbnail（→ thumbnail.jpg）
 //         試し描き（fps=15）のときは、うしろに 15 をつける
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as THREE from "three";
 import { encode, root } from "./encode-lib.mjs";
 import { FPS, sceneTiming } from "./film.mjs";
 import { filmBeats, FILMS } from "./films.js";
+import { GROUPS } from "./group.js";
 import { low, make, readWav, soundTrack } from "./sound-lib.mjs";
 import { makeSkeleton } from "./trex.js";
 
@@ -16,10 +18,23 @@ if (!timing) {
   console.error("使い方: node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops");
   process.exit(1);
 }
-const meta = JSON.parse(await readFile(join(root, "out", "realistic-trex-v3", `${dino === "trex" ? "model" : dino}.json`), "utf8"));
-const skeleton = { ...makeSkeleton(meta), gape: meta.gape, eyes: [], group: new THREE.Group() };
-skeleton.group.add(skeleton.list[0]);
-const film = FILMS[dino](skeleton, filmBeats(timing)), { steps = [], scrape = [], whoosh = [], flaps = [], roars = [] } = film.sounds;
+if (dino === "thumbnail") {
+  const out = join("public", "film", episode, "thumbnail.jpg");
+  await mkdir(join(root, "public", "film", episode), { recursive: true });
+  await copyFile(join(root, "out", "realistic-trex-v3", "frames", `v3-${episode}-thumbnail-f0000.jpg`), join(root, out));
+  console.log(out);
+  process.exit(0);
+}
+/** 音の時刻を計算するための、骨組みだけの体 */
+const load = async (kind) => {
+  const meta = JSON.parse(await readFile(join(root, "out", "realistic-trex-v3", `${kind === "trex" ? "model" : kind}.json`), "utf8"));
+  const skeleton = { ...makeSkeleton(meta), gape: meta.gape, eyes: [], group: new THREE.Group() };
+  skeleton.group.add(skeleton.list[0]);
+  return skeleton;
+};
+const kinds = GROUPS[dino] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [dino], loaded = await Promise.all(kinds.map(load));
+loaded[0].cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
+const film = FILMS[dino](loaded[0], filmBeats(timing)), { steps = [], scrape = [], whoosh = [], flaps = [], roars = [] } = film.sounds;
 
 const track = soundTrack(film.seconds);
 for (const [times, gain] of steps) for (const t of times) if (t >= 0 && t < film.seconds) track.footstep(t, gain);

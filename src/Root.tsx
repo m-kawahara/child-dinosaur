@@ -7,7 +7,7 @@ import type { Cries, VoiceDurations } from "./data/types";
 import { DinoIntro, type DinoIntroProps } from "./DinoIntro";
 import { Dino3DTest, type Dino3DTestView } from "./scenes/Dino3DTest";
 import type { DinoModelName } from "./three/dinoAsset";
-import { Thumbnail } from "./Thumbnail";
+import { Thumbnail, type ThumbnailProps } from "./Thumbnail";
 
 const FPS = 30;
 
@@ -15,6 +15,8 @@ const FPS = 30;
 const exists = async (path: string) => {
   try {
     const res = await fetch(staticFile(path));
+    // 中身は読まないので、すぐに閉じる（開いたままだと、大きな映像が 6 本をこえたところで、次の読みこみが始まらない）
+    void res.body?.cancel();
     return res.ok && !(res.headers.get("content-type") ?? "").includes("text/html");
   } catch {
     return false;
@@ -43,6 +45,11 @@ const calculateMetadata: CalculateMetadataFunction<DinoIntroProps> = async ({ pr
   };
 };
 
+/** リアルなサムネイルの絵があれば使う */
+const thumbnailMetadata: CalculateMetadataFunction<ThumbnailProps> = async ({ props }) => ({
+  props: { ...props, photo: props.episode.thumbnail !== undefined && (await exists(props.episode.thumbnail)) },
+});
+
 // 回ごとに、動画（id は "episode1" など）とサムネイル（"thumbnail-episode1" など）
 export const RemotionRoot: React.FC = () => (
   <>
@@ -60,7 +67,7 @@ export const RemotionRoot: React.FC = () => (
             defaultProps={{ episode, scenes: initial.scenes, audio: { bgm: false, se: {}, cries: {} } }}
             calculateMetadata={calculateMetadata}
           />
-          <Still id={`thumbnail-${episode.id}`} component={Thumbnail} width={1280} height={720} defaultProps={{ episode }} />
+          <Still id={`thumbnail-${episode.id}`} component={Thumbnail} width={1280} height={720} defaultProps={{ episode, photo: false }} calculateMetadata={thumbnailMetadata} />
         </React.Fragment>
       );
     })}

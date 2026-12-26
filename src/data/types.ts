@@ -65,13 +65,15 @@ export type Episode = {
   id: string;
   title: string;
   voice: VoiceSettings;
-  /** subtitle はタイトルの下に小さく出すひとこと */
-  opening: { narration: string; subtitle?: string };
+  /** subtitle はタイトルの下に小さく出すひとこと。film は、恐竜がみんなそろうリアルな映像（ending も同じ。恐竜の film と同じきまり） */
+  opening: { narration: string; subtitle?: string; film?: string };
   dinos: DinoEntry[];
   /** あれば、恐竜の紹介のあとに取組をする */
   bout?: Bout;
   /** title は大きく出す文字、subtitle はその下のひとこと */
-  ending: { narration: string; title?: string; subtitle?: string };
+  ending: { narration: string; title?: string; subtitle?: string; film?: string };
+  /** リアルなサムネイルの絵（public の中の画像）。ないときは、かわいい絵のサムネイル */
+  thumbnail?: string;
 };
 
 /** voice/<回>/durations.json のキー（"opening" / 恐竜の id / "<恐竜の id>-real" / "bout-<場面>" / "ending"） */
@@ -115,6 +117,16 @@ export type FilmTiming = {
   exitStart: number;
 };
 
+/** 恐竜がみんなそろう、リアルな映像の時間（オープニングとエンディング） */
+export type GroupTiming = {
+  /** 歩いてきて、みんなが止まるフレーム（はじめから止まっているなら 0） */
+  arrive: number;
+  /** 1ぴきずつ、自分の動きをして鳴きはじめるフレーム */
+  acts: { id: string; from: number }[];
+  /** なき声があるか */
+  cries: boolean;
+};
+
 export type SceneTiming = {
   key: string;
   from: number;
@@ -129,6 +141,8 @@ export type SceneTiming = {
   real?: RealTiming;
   /** リアルな映像を使うシーンだけ */
   film?: FilmTiming;
+  /** リアルな映像を使う、オープニングとエンディングだけ */
+  group?: GroupTiming;
 };
 
 /** なき声（cries/cries.json）。seconds は声の長さ、mouth は口の開き（0〜1）の折れ線 [[秒, 開き], ...] */

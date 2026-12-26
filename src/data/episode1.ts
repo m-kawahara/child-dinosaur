@@ -5,10 +5,12 @@ import type { Episode } from "./types";
 export const episode1: Episode = {
   id: "episode1",
   title: "きょうりゅう だいしゅうごう！",
+  thumbnail: "film/episode1/thumbnail.jpg",
   voice: { speaker: 3, speed: 0.95, credit: "VOICEVOX:ずんだもん" },
   opening: {
     narration: "きょうりゅう だいしゅうごう！ きょうは、げんきな きょうりゅうたちが あそびに きたよ。",
     subtitle: "げんきな きょうりゅうたちが あそびに きたよ",
+    film: "film/episode1/opening.mp4",
   },
   dinos: [
     {
@@ -82,5 +84,6 @@ export const episode1: Episode = {
     narration: "みんな、あえて よかったね！ また いっしょに あそぼうね。ばいばーい！",
     title: "またね！",
     subtitle: "また いっしょに あそぼうね",
+    film: "film/episode1/ending.mp4",
   },
 };

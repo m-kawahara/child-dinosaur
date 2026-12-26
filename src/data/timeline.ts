@@ -1,4 +1,4 @@
-import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, FilmAct, SceneTiming, VoiceDurations } from "./types";
+import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, FilmAct, GroupTiming, SceneTiming, VoiceDurations } from "./types";
 
 export const ENTER_FRAMES = 75;
 export const EXIT_FRAMES = 60;
@@ -20,9 +20,9 @@ const ENCORE_GAP = 15;
 /** エンディングで、恐竜が順番にアクションする間 */
 export const ENDING_ACTION_GAP = 45;
 
-/** エンディングで、最初の恐竜がアクションを始めるフレーム。なき声があるときは、ナレーションが終わってから */
+/** エンディングで、最初の恐竜がアクションを始めるフレーム。なき声があるときは、ナレーションが終わってから（声がまだなくても、その長さのぶん待つ） */
 export const endingFirstAction = (timing: SceneTiming, withCries: boolean) =>
-  withCries && timing.hasVoice ? timing.voiceStart + timing.voiceFrames + 10 : 30;
+  withCries ? timing.voiceStart + timing.voiceFrames + 10 : 30;
 
 // 3D の恐竜は本物らしい歩幅で歩くので、出入りに時間をかける（速くすると足がすべる）
 const STAGE_FRAMES_3D: Partial<Record<DinoKind, { enter: number; exit: number }>> = {
@@ -90,8 +90,14 @@ const REAL_GAP = 6;
 const REAL_VOICE_DELAY = REAL_WIPE;
 export const realVoiceKey = (dinoId: string) => `${dinoId}-real`;
 
+/** なき声がリアルな映像の音に入っている恐竜（リアルなすがたに合わせて、低くひびく声にしてある） */
+export const CRY_IN_FILM: DinoKind[] = ["trex"];
+
 /** その回で使う映像のファイル（public の中の場所） */
-export const clipFilesOf = (episode: Episode): string[] => episode.dinos.flatMap((d) => [d.real?.file, d.film]).filter((f) => f !== undefined);
+export const clipFilesOf = (episode: Episode): string[] =>
+  [episode.opening.film, ...episode.dinos.flatMap((d) => [d.real?.file, d.film]), episode.ending.film].filter((f) => f !== undefined);
+/** オープニングで、恐竜がみんな止まるまでの長さ（シーンの長さに対する割合） */
+export const PARADE_ARRIVE = 0.72;
 
 // 音声がまだ無いときは文字数から長さを見積もる（子ども向けのゆっくりめ）
 const estimateSeconds = (text: string) => Math.max(2.5, text.replace(/\s/g, "").length * 0.17);
@@ -111,10 +117,16 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
   const push = (key: string, voiceStart: number, v: ReturnType<typeof voice>, duration: number) => {
     scenes.push({ key, from: cursor, duration, voiceStart, ...v });
     cursor += duration;
+    return scenes[scenes.length - 1];
+  };
+  /** リアルな映像があるときだけ、その時間をつける */
+  const addGroup = (scene: SceneTiming, film: string | undefined, group: GroupTiming) => {
+    if (film && clips.includes(film)) scene.group = group;
   };
 
   const op = voice("opening", episode.opening.narration);
-  push("opening", 20, op, Math.max(5 * fps, 20 + op.voiceFrames + fps));
+  const opening = push("opening", 20, op, Math.max(5 * fps, 20 + op.voiceFrames + fps));
+  addGroup(opening, episode.opening.film, { arrive: Math.round(opening.duration * PARADE_ARRIVE), acts: [], cries: false });
 
   for (const dino of episode.dinos) {
     const v = voice(dino.id, dino.narration);
@@ -160,7 +172,9 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
   const ed = voice("ending", episode.ending.narration);
   const criers = episode.dinos.filter((d) => cries[d.kind]).length;
   const goodbye = criers > 0 ? 10 + criers * ENDING_ACTION_GAP + fps : 2 * fps;
-  push("ending", 20, ed, Math.max(6 * fps, 20 + ed.voiceFrames + goodbye));
+  const ending = push("ending", 20, ed, Math.max(6 * fps, 20 + ed.voiceFrames + goodbye));
+  const first = endingFirstAction(ending, criers > 0);
+  addGroup(ending, episode.ending.film, { arrive: 0, acts: episode.dinos.map((d, i) => ({ id: d.id, from: first + i * ENDING_ACTION_GAP })), cries: criers > 0 });
 
   return { scenes, total: cursor };
 };

@@ -7,10 +7,11 @@ export const FPS = 30;
 const pub = new URL("../../../public/", import.meta.url);
 const json = (path) => readFile(new URL(path, pub), "utf8").then(JSON.parse, () => ({}));
 
-/** その回の、その恐竜の場面の時間（src/data/types.ts の SceneTiming）。リアルな映像を使わない場面なら undefined */
+/** その回の、その場面の時間（src/data/types.ts の SceneTiming）。dinoId は恐竜の名前か、opening・ending・thumbnail。リアルな映像を使わない場面なら undefined */
 export async function sceneTiming(episodeId, dinoId) {
   const episode = (await import(`../../../src/data/${episodeId}.ts`))[episodeId];
+  if (dinoId === "thumbnail") return episode.thumbnail && { key: dinoId, from: 0, duration: 1, voiceStart: 0, voiceFrames: 0, hasVoice: false, group: { arrive: 0, acts: [], cries: false } };
   const { scenes } = buildTimeline(episode, await json(`voice/${episodeId}/durations.json`), FPS, await json("cries/cries.json"), clipFilesOf(episode));
   const scene = scenes.find((s) => s.key === dinoId);
-  return scene?.film && scene;
+  return (scene?.film || scene?.group) && scene;
 }

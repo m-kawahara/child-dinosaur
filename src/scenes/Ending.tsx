@@ -6,24 +6,19 @@ import { blinkAt } from "../animation/walk";
 import { CRY_VOLUME, cryFile, voiceFile } from "../audio";
 import { Background, backgroundTransform } from "../components/Background";
 import { Pill, StickerText } from "../components/Sticker";
-import { ACTION_FRAMES, ENDING_ACTION_GAP, endingFirstAction } from "../data/timeline";
+import { ACTION_FRAMES, CRY_IN_FILM, ENDING_ACTION_GAP, endingFirstAction } from "../data/timeline";
 import type { AudioAvailability, DinoEntry, Episode, SceneTiming } from "../data/types";
 import { type Dino3DItem, Dinos3D } from "../three/Dino3D";
 import { modelOf } from "../three/models";
 import { actionPose3D, STAGE_CAMERA } from "./Dino3DScene";
 import { lineup } from "./lineup";
+import { GroupFilm } from "./Opening";
 
-// 並んだ恐竜が、左から順番に自分のアクションをして「またね」。
-// なき声があるときは、ナレーションが終わってから、1ぴきずつ鳴く（最後は空のプテラノドン）
-export const Ending: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAvailability }> = ({ episode, timing, audio }) => {
+/** かわいい絵の、並んだ恐竜。startOf は、その恐竜がアクションを始めるフレーム */
+const Goodbye: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAvailability; startOf: (d: DinoEntry) => number }> = ({ episode, timing, audio, startOf }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const { slots, flyers } = lineup(episode.dinos);
-  const withCries = episode.dinos.some((d) => audio.cries[d.kind]);
-  const first = endingFirstAction(timing, withCries);
-  // 鳴く順番（歩く恐竜が左から、そのあと空の恐竜）
-  const order = [...slots.map((s) => s.entry), ...flyers];
-  const startOf = (d: DinoEntry) => first + order.indexOf(d) * ENDING_ACTION_GAP;
   const mouthOf = (d: DinoEntry) => {
     const cry = audio.cries[d.kind];
     return cry ? cryAt(cry, (frame - startOf(d)) / fps) : undefined;
@@ -62,6 +57,22 @@ export const Ending: React.FC<{ episode: Episode; timing: SceneTiming; audio: Au
       <AbsoluteFill style={{ transform: backgroundTransform(frame + timing.from, 0) }}>
         <Dinos3D items={items} width={width} height={height} camera={STAGE_CAMERA} />
       </AbsoluteFill>
+    </>
+  );
+};
+
+// 並んだ恐竜が、左から順番に自分のアクションをして「またね」。
+// なき声があるときは、ナレーションが終わってから、1ぴきずつ鳴く（最後は空のプテラノドン）
+export const Ending: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAvailability }> = ({ episode, timing, audio }) => {
+  const { slots, flyers } = lineup(episode.dinos);
+  const withCries = episode.dinos.some((d) => audio.cries[d.kind]);
+  const first = endingFirstAction(timing, withCries);
+  // 鳴く順番（歩く恐竜が左から、そのあと空の恐竜）
+  const order = [...slots.map((s) => s.entry), ...flyers];
+  const startOf = (d: DinoEntry) => timing.group?.acts.find((a) => a.id === d.id)?.from ?? first + order.indexOf(d) * ENDING_ACTION_GAP;
+  return (
+    <>
+      {timing.group ? <GroupFilm file={episode.ending.film!} /> : <Goodbye episode={episode} timing={timing} audio={audio} startOf={startOf} />}
       <div style={{ position: "absolute", top: 90, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 40 }}>
         <StickerText text={episode.ending.title ?? "またね！"} size={250} delay={5} letterSpacing={10} />
         {episode.ending.subtitle ? (
@@ -81,7 +92,7 @@ export const Ending: React.FC<{ episode: Episode; timing: SceneTiming; audio: Au
         </Sequence>
       ) : null}
       {order.map((d) =>
-        audio.cries[d.kind] ? (
+        audio.cries[d.kind] && !(timing.group && CRY_IN_FILM.includes(d.kind)) ? (
           <Sequence key={d.id} from={startOf(d)} layout="none">
             <Audio src={staticFile(cryFile(d.kind))} volume={CRY_VOLUME} />
           </Sequence>

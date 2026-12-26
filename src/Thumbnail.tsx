@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { INK } from "./components/Background";
 import { Pill, StickerText } from "./components/Sticker";
 import type { Episode } from "./data/types";
@@ -41,9 +41,9 @@ const items = (episode: Episode): Dino3DItem[] => {
   ];
 };
 
-/** 1920x1080 で組んで 1280x720 に縮める */
-export const Thumbnail: React.FC<{ episode: Episode }> = ({ episode }) => (
-  <AbsoluteFill style={{ width: 1920, height: 1080, transform: "scale(0.6667)", transformOrigin: "top left", background: "#ffd95a" }}>
+/** かわいい絵の背景：黄色の集中線と、3D の恐竜 */
+const Drawing: React.FC<{ episode: Episode }> = ({ episode }) => (
+  <>
     <svg viewBox="0 0 1920 1080" width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
       <g transform={`translate(${BURST.x} ${BURST.y})`} fill="#fff" opacity={0.45}>
         {Array.from({ length: 16 }, (_, i) => (
@@ -58,6 +58,19 @@ export const Thumbnail: React.FC<{ episode: Episode }> = ({ episode }) => (
     <AbsoluteFill>
       <Dinos3D items={items(episode)} width={1920} height={1080} camera={episode.bout ? BOUT_CAMERA : CAMERA} />
     </AbsoluteFill>
+  </>
+);
+
+export type ThumbnailProps = {
+  episode: Episode;
+  /** リアルな絵（episode.thumbnail）があって、使えるか */
+  photo: boolean;
+};
+
+/** 1920x1080 で組んで 1280x720 に縮める */
+export const Thumbnail: React.FC<ThumbnailProps> = ({ episode, photo }) => (
+  <AbsoluteFill style={{ width: 1920, height: 1080, transform: "scale(0.6667)", transformOrigin: "top left", background: "#ffd95a" }}>
+    {photo ? <Img src={staticFile(episode.thumbnail!)} style={{ position: "absolute", width: 1920, height: 1080 }} /> : <Drawing episode={episode} />}
     {episode.bout ? (
       <div style={{ position: "absolute", left: 0, right: 0, top: 440 }}>
         <StickerText text="VS" size={210} colors={["#ff4d4d", "#ffffff"]} letterSpacing={-6} />
