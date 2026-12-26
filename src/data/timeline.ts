@@ -1,4 +1,4 @@
-import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, SceneTiming, VoiceDurations } from "./types";
+import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, FilmAct, GroupTiming, SceneTiming, VoiceDurations } from "./types";
 
 export const ENTER_FRAMES = 75;
 export const EXIT_FRAMES = 60;
@@ -20,9 +20,9 @@ const ENCORE_GAP = 15;
 /** エンディングで、恐竜が順番にアクションする間 */
 export const ENDING_ACTION_GAP = 45;
 
-/** エンディングで、最初の恐竜がアクションを始めるフレーム。なき声があるときは、ナレーションが終わってから */
+/** エンディングで、最初の恐竜がアクションを始めるフレーム。なき声があるときは、ナレーションが終わってから（声がまだなくても、その長さのぶん待つ） */
 export const endingFirstAction = (timing: SceneTiming, withCries: boolean) =>
-  withCries && timing.hasVoice ? timing.voiceStart + timing.voiceFrames + 10 : 30;
+  withCries ? timing.voiceStart + timing.voiceFrames + 10 : 30;
 
 // 3D の恐竜は本物らしい歩幅で歩くので、出入りに時間をかける（速くすると足がすべる）
 const STAGE_FRAMES_3D: Partial<Record<DinoKind, { enter: number; exit: number }>> = {
@@ -35,6 +35,53 @@ const STAGE_FRAMES_3D: Partial<Record<DinoKind, { enter: number; exit: number }>
 export const stageFrames = (dino: Pick<DinoEntry, "kind">) => STAGE_FRAMES_3D[dino.kind] ?? { enter: ENTER_FRAMES, exit: EXIT_FRAMES };
 const HOLD_AFTER_VOICE = 25;
 
+/**
+ * リアルな映像の場面の長さ（フレーム）。enter は出てきて止まるまで、exit は去りはじめてから終わりまで。
+ * acts はナレーションの前とあとの、見せ場の動き。動きの中身は experiments/realistic-trex/v3/films.js
+ */
+const FILMS: Partial<Record<DinoKind, { enter: number; exit: number; acts: [Omit<FilmAct, "from">, Omit<FilmAct, "from">] }>> = {
+  trex: {
+    enter: 180,
+    exit: 150,
+    acts: [
+      { length: 64, cry: 14, hits: [14] }, // 息をすって、ほえる
+      { length: 92, cry: 22, hits: [22] }, // もういちど、ほえる
+    ],
+  },
+  triceratops: {
+    enter: 180,
+    exit: 150,
+    acts: [
+      { length: 60, cry: 0, hits: [18] }, // 鼻をならして、1回つき上げる
+      { length: 130, cry: 50, hits: [62, 96] }, // 前足で土をかいて、2回つき上げる
+    ],
+  },
+  brachiosaurus: {
+    enter: 190,
+    exit: 170,
+    acts: [
+      { length: 70, cry: 8, hits: [] }, // 首を上げて鳴く。葉は、ナレーションのあいだに食べはじめる
+      { length: 140, cry: 72, hits: [4] }, // むしゃむしゃ食べて、もういちど鳴く
+    ],
+  },
+  stegosaurus: {
+    enter: 180,
+    exit: 150,
+    acts: [
+      { length: 70, cry: 0, hits: [30] }, // しっぽを大きくふる
+      { length: 126, cry: 6, hits: [32, 70] }, // もういちど、何回もふる
+    ],
+  },
+  pteranodon: {
+    enter: 120,
+    exit: 140,
+    acts: [
+      { length: 40, cry: 8, hits: [] }, // 大きく曲がりながら鳴く
+      { length: 76, cry: 30, hits: [58] }, // 急降下して、カメラのすぐ上を通りすぎる
+    ],
+  },
+};
+
 /** 「ほんもの」の映像の、まるい窓がひらく・とじる長さ。このあいだは、かわいい場面も見えて動いている */
 export const REAL_WIPE = 12;
 /** ナレーションが終わってから、「ほんもの」の窓がひらくまでの間 */
@@ -43,10 +90,19 @@ const REAL_GAP = 6;
 const REAL_VOICE_DELAY = REAL_WIPE;
 export const realVoiceKey = (dinoId: string) => `${dinoId}-real`;
 
+/** なき声がリアルな映像の音に入っている恐竜（リアルなすがたに合わせて、低くひびく声にしてある） */
+export const CRY_IN_FILM: DinoKind[] = ["trex"];
+
+/** その回で使う映像のファイル（public の中の場所） */
+export const clipFilesOf = (episode: Episode): string[] =>
+  [episode.opening.film, ...episode.dinos.flatMap((d) => [d.real?.file, d.film]), episode.ending.film].filter((f) => f !== undefined);
+/** オープニングで、恐竜がみんな止まるまでの長さ（シーンの長さに対する割合） */
+export const PARADE_ARRIVE = 0.72;
+
 // 音声がまだ無いときは文字数から長さを見積もる（子ども向けのゆっくりめ）
 const estimateSeconds = (text: string) => Math.max(2.5, text.replace(/\s/g, "").length * 0.17);
 
-/** clips は、public にある「ほんもの」の映像のファイル */
+/** clips は、public にある「ほんもの」の映像と、リアルな場面の映像のファイル */
 export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: number, cries: Cries = {}, clips: string[] = []) => {
   const voice = (key: string, text: string) => {
     const seconds = durations[key];
@@ -61,13 +117,30 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
   const push = (key: string, voiceStart: number, v: ReturnType<typeof voice>, duration: number) => {
     scenes.push({ key, from: cursor, duration, voiceStart, ...v });
     cursor += duration;
+    return scenes[scenes.length - 1];
+  };
+  /** リアルな映像があるときだけ、その時間をつける */
+  const addGroup = (scene: SceneTiming, film: string | undefined, group: GroupTiming) => {
+    if (film && clips.includes(film)) scene.group = group;
   };
 
   const op = voice("opening", episode.opening.narration);
-  push("opening", 20, op, Math.max(5 * fps, 20 + op.voiceFrames + fps));
+  const opening = push("opening", 20, op, Math.max(5 * fps, 20 + op.voiceFrames + fps));
+  addGroup(opening, episode.opening.film, { arrive: Math.round(opening.duration * PARADE_ARRIVE), acts: [], cries: false });
 
   for (const dino of episode.dinos) {
     const v = voice(dino.id, dino.narration);
+    const film = dino.film && clips.includes(dino.film) ? FILMS[dino.kind] : undefined;
+    if (film) {
+      const [first, last] = film.acts;
+      const act = film.enter + ACTION_DELAY;
+      const voiceStart = act + first.length + CRY_GAP;
+      const encoreFrom = voiceStart + Math.max(v.voiceFrames, 4 * fps) + HOLD_AFTER_VOICE;
+      const exitStart = encoreFrom + last.length;
+      push(dino.id, voiceStart, v, exitStart + film.exit);
+      scenes[scenes.length - 1].film = { enter: film.enter, acts: [{ ...first, from: act }, { ...last, from: encoreFrom }], exitStart };
+      continue;
+    }
     const { enter, exit } = stageFrames(dino);
     // なき声があるときは「止まって鳴く → ナレーション → もう1回アクションして鳴く」。声がナレーションに重ならないように
     const cry = cries[dino.kind];
@@ -99,7 +172,9 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
   const ed = voice("ending", episode.ending.narration);
   const criers = episode.dinos.filter((d) => cries[d.kind]).length;
   const goodbye = criers > 0 ? 10 + criers * ENDING_ACTION_GAP + fps : 2 * fps;
-  push("ending", 20, ed, Math.max(6 * fps, 20 + ed.voiceFrames + goodbye));
+  const ending = push("ending", 20, ed, Math.max(6 * fps, 20 + ed.voiceFrames + goodbye));
+  const first = endingFirstAction(ending, criers > 0);
+  addGroup(ending, episode.ending.film, { arrive: 0, acts: episode.dinos.map((d, i) => ({ id: d.id, from: first + i * ENDING_ACTION_GAP })), cries: criers > 0 });
 
   return { scenes, total: cursor };
 };

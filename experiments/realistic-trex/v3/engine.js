@@ -53,7 +53,7 @@ export class Engine {
       uSunMat: { value: new THREE.Matrix4() }, uEnvMat: { value: new THREE.Matrix4() }, uBias: { value: new THREE.Vector2() },
       uGroundAlbedo: { value: v3(0.2, 0.17, 0.13) }, uSkyIrr: { value: v3() },
       uZenith: { value: v3() }, uHorizon: { value: v3() }, uGlow: { value: v3() },
-      uFog: { value: new THREE.Vector4(0.001, 0.1, 0, 0.5) }, uFogColor: { value: v3() }, uCube: { value: this.cube.texture }, uGobo: { value: null }, uCanopy: { value: new THREE.Vector2() }, uGap: { value: 0.45 }, uGoboShift: { value: new THREE.Vector2() }, uSoft: { value: new THREE.Vector2() },
+      uFog: { value: new THREE.Vector4(0.001, 0.1, 0, 0.5) }, uFogColor: { value: v3() }, uCube: { value: this.cube.texture }, uGobo: { value: null }, uCanopy: { value: new THREE.Vector2() }, uCloud: { value: 0 }, uOpen: { value: new THREE.Vector2(7, 15) }, uGap: { value: 0.45 }, uGoboShift: { value: new THREE.Vector2() }, uSoft: { value: new THREE.Vector2() },
       uClay: { value: 0 },
     };
     this.lightCam = new THREE.OrthographicCamera();
@@ -81,7 +81,20 @@ export class Engine {
     // 空
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
       vertexShader: skyVert, side: THREE.BackSide, depthWrite: false, uniforms: this.u,
-      fragmentShader: `${COMMON}\nvarying vec3 vDir;\nvoid main() { vec3 d = normalize(vDir); gl_FragColor = vec4(haze(skyColor(d), uCam + d * 180.0), 1.0); }`,
+      fragmentShader: `${COMMON}
+      varying vec3 vDir;
+      uniform float uCloud; // うすい雲の多さ（0 なら雲なし）
+      void main() {
+        vec3 d = normalize(vDir), c = skyColor(d);
+        if (uCloud > 0.0) {
+          vec2 p = d.xz / (max(d.y, 0.0) + 0.16) * vec2(0.055, 0.085) + 0.31;
+          p += 0.03 * texture(uGobo, p * 2.1).rg;
+          float n = 0.55 * texture(uGobo, p).g + 0.28 * texture(uGobo, p * 2.7 + 0.4).g + 0.17 * texture(uGobo, p * 6.3 + 0.7).b;
+          float k = uCloud * smoothstep(0.44, 0.68, n) * smoothstep(0.0, 0.12, d.y);
+          c = mix(c, uHorizon * 1.12 + uGlow * 0.25 * pow(max(dot(d, uSunMean), 0.0), 3.0), k);
+        }
+        gl_FragColor = vec4(haze(c, uCam + d * 180.0), 1.0);
+      }`,
     }));
     sky.frustumCulled = false;
     sky.renderOrder = -10;

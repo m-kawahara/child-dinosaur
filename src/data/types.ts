@@ -14,6 +14,11 @@ export type DinoEntry = {
   narration: string;
   /** あれば、ナレーションのあとに「ほんもの」の映像をはさむ */
   real?: RealClip;
+  /**
+   * 場面をはじめから終わりまで写した、リアルな映像（public の中の動画。1920x1080、30fps）。
+   * あれば、かわいい絵の代わりに使う。ないときは、かわいい場面のまま
+   */
+  film?: string;
 };
 
 /** 紹介の途中にはさむ、本物らしい恐竜の映像 */
@@ -60,13 +65,15 @@ export type Episode = {
   id: string;
   title: string;
   voice: VoiceSettings;
-  /** subtitle はタイトルの下に小さく出すひとこと */
-  opening: { narration: string; subtitle?: string };
+  /** subtitle はタイトルの下に小さく出すひとこと。film は、恐竜がみんなそろうリアルな映像（ending も同じ。恐竜の film と同じきまり） */
+  opening: { narration: string; subtitle?: string; film?: string };
   dinos: DinoEntry[];
   /** あれば、恐竜の紹介のあとに取組をする */
   bout?: Bout;
   /** title は大きく出す文字、subtitle はその下のひとこと */
-  ending: { narration: string; title?: string; subtitle?: string };
+  ending: { narration: string; title?: string; subtitle?: string; film?: string };
+  /** リアルなサムネイルの絵（public の中の画像）。ないときは、かわいい絵のサムネイル */
+  thumbnail?: string;
 };
 
 /** voice/<回>/durations.json のキー（"opening" / 恐竜の id / "<恐竜の id>-real" / "bout-<場面>" / "ending"） */
@@ -91,6 +98,35 @@ export type RealTiming = {
   hasVoice: boolean;
 };
 
+/** リアルな映像の場面で、恐竜が見せ場の動きをする時間。from はシーンの頭から、cry と hits は from から数える */
+export type FilmAct = {
+  from: number;
+  length: number;
+  /** なき声を始めるフレーム */
+  cry: number;
+  /** ふきだしと効果音を出すフレーム（頭つきが当たるところなど） */
+  hits: number[];
+};
+
+/** リアルな映像の場面の時間。映像はこの時間に合わせて描く */
+export type FilmTiming = {
+  /** 恐竜が立ち止まるフレーム */
+  enter: number;
+  acts: [FilmAct, FilmAct];
+  /** 恐竜が去りはじめるフレーム */
+  exitStart: number;
+};
+
+/** 恐竜がみんなそろう、リアルな映像の時間（オープニングとエンディング） */
+export type GroupTiming = {
+  /** 歩いてきて、みんなが止まるフレーム（はじめから止まっているなら 0） */
+  arrive: number;
+  /** 1ぴきずつ、自分の動きをして鳴きはじめるフレーム */
+  acts: { id: string; from: number }[];
+  /** なき声があるか */
+  cries: boolean;
+};
+
 export type SceneTiming = {
   key: string;
   from: number;
@@ -103,6 +139,10 @@ export type SceneTiming = {
   beats?: BeatTiming[];
   /** 途中に「ほんもの」の映像をはさむシーンだけ（duration は映像のぶんも入れた長さ） */
   real?: RealTiming;
+  /** リアルな映像を使うシーンだけ */
+  film?: FilmTiming;
+  /** リアルな映像を使う、オープニングとエンディングだけ */
+  group?: GroupTiming;
 };
 
 /** なき声（cries/cries.json）。seconds は声の長さ、mouth は口の開き（0〜1）の折れ線 [[秒, 開き], ...] */

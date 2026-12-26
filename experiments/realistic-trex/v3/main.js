@@ -6,15 +6,21 @@
 //   3. 写真（各1分ほど）
 //      全身  /v3.html?scene=forest&spp=320&w=2560&h=1440&jaw=0.17&views=hero&world=hero,portrait&save=realistic-trex-v3
 //      顔    /v3.html?scene=forest&spp=400&w=2560&h=1440&jaw=0.17&views=portrait&world=portrait,hero&save=realistic-trex-v3-face
+//   だい1わの、場面ごとの映像（オープニングからエンディングまで）は、npm run film で全部作れる（scripts/draw-film.mjs）
 //   4. 動画のコマ（12分ほど。from= と to= で、一部だけ描き直せる）
 //      /v3.html?scene=forest&clip=1&spp=30&w=1920&h=1080
 //   5. 音をつけてまとめる  node experiments/realistic-trex/v3/sound.mjs && node experiments/realistic-trex/v3/encode.mjs
 //   6. だい1わで使う     out/realistic-trex-v3.mp4 を public/real/trex.mp4 にコピーする
+// ほかの恐竜は、build.mjs に --dino=triceratops、ページに dino=triceratops をつける
+//      /v3.html?dino=triceratops&scene=forest&spp=320&w=2560&h=1440&views=hero&save=realistic-triceratops
 // 形だけ見るとき  /v3.html?views=side,front34,head,mouth　　動きだけ見るとき  /v3.html?scene=forest&clip=sheet&spp=8&w=384&h=216&cols=6
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
+import { CLIPS } from "./clips.js";
+import { filmBeats, FILMS } from "./films.js";
+import { GROUPS } from "./group.js";
 import { Engine } from "./engine.js";
-import { applyPose, restBall } from "./rig.js";
+import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
 import { noiseTexture, pebbleTexture, wrinkleTexture } from "./textures.js";
 import { loadTrex } from "./trex.js";
@@ -26,6 +32,7 @@ const status = (s) => {
   document.getElementById("status").textContent = s;
   document.title = s;
 };
+const mix = (a, b, t) => a + (b - a) * t;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 async function save(canvas, name, type = "image/png") {
@@ -59,10 +66,86 @@ const VIEWS = {
   arm: { pos: [4.6, 2.2, 3.6], target: [2.35, 2.2, 0.4], fov: 22 },
 };
 
+/** ティラノとちがうカメラを使う恐竜 */
+const DINO_VIEWS = {
+  triceratops: {
+    side: { pos: [0.5, 1.7, 26], target: [0.5, 1.65, 0], fov: 11.5 },
+    front34: { pos: [11, 1.7, 9.5], target: [1.0, 1.6, 0], fov: 20 },
+    front: { pos: [19, 1.9, 0.01], target: [0, 1.75, 0], fov: 12 },
+    rear34: { pos: [-10, 3.2, 12], target: [0.2, 1.5, 0], fov: 20 },
+    top: { pos: [0.5, 26, 0.02], target: [0.5, 0, 0], fov: 12 },
+    head: { pos: [3.8, 2.4, 9], target: [3.4, 2.25, 0], fov: 17 },
+    head34: { pos: [9, 2.3, 5.2], target: [3.4, 2.2, 0], fov: 18 },
+    headFront: { pos: [12, 2.3, 0.01], target: [3.4, 2.3, 0], fov: 15 },
+    eye: { pos: [5.6, 2.35, 3.4], target: [3.55, 2.1, 0.25], fov: 15 },
+    foot: { pos: [4.2, 0.9, 4.2], target: [1.2, 0.5, 0.5], fov: 28 },
+  },
+  stegosaurus: {
+    side: { pos: [-0.2, 1.7, 26], target: [-0.2, 1.7, 0], fov: 11 },
+    front34: { pos: [11, 1.9, 9.5], target: [0.2, 1.65, 0], fov: 20 },
+    front: { pos: [19, 1.9, 0.01], target: [0, 1.7, 0], fov: 12 },
+    rear34: { pos: [-11, 3.0, 11], target: [-0.6, 1.7, 0], fov: 20 },
+    top: { pos: [-0.2, 26, 0.02], target: [-0.2, 0, 0], fov: 11 },
+    head: { pos: [3.35, 1.3, 5], target: [3.25, 1.12, 0], fov: 14 },
+    head34: { pos: [6.2, 1.5, 2.9], target: [3.2, 1.12, 0], fov: 14 },
+    foot: { pos: [3.8, 0.9, 4.2], target: [0.8, 0.5, 0.4], fov: 24 },
+  },
+  pteranodon: {
+    side: { pos: [0.1, 3.4, 16], target: [0.1, 3.4, 0], fov: 9 },
+    front34: { pos: [7.5, 5.2, 7.5], target: [0, 3.3, 0], fov: 25 },
+    under: { pos: [5.5, 0.6, 6], target: [0, 3.3, 0], fov: 30 },
+    front: { pos: [14, 3.6, 0.01], target: [0, 3.35, 0], fov: 17 },
+    top: { pos: [0.1, 18, 0.02], target: [0.1, 3, 0], fov: 21 },
+    rear34: { pos: [-7.5, 5.2, 7.5], target: [0, 3.3, 0], fov: 25 },
+    head: { pos: [0.75, 3.6, 5], target: [0.72, 3.55, 0], fov: 21 },
+    head34: { pos: [3.6, 3.9, 2.6], target: [0.65, 3.5, 0], fov: 22 },
+    headEye: { pos: [1.5, 3.7, 1.8], target: [0.75, 3.55, 0], fov: 16 },
+    arm: { pos: [2.6, 3.9, 3.4], target: [0.1, 3.3, 0.9], fov: 24 },
+    foot: { pos: [-2.6, 3.7, 2.4], target: [-0.7, 3.05, 0.1], fov: 18 },
+  },
+  brachiosaurus: {
+    side: { pos: [0, 5.9, 72], target: [0, 5.9, 0], fov: 11.5 },
+    front34: { pos: [30, 4, 27], target: [0.4, 5.6, 0], fov: 20 },
+    front: { pos: [52, 5, 0.01], target: [0, 5.9, 0], fov: 14 },
+    rear34: { pos: [-29, 7, 29], target: [-0.6, 5.4, 0], fov: 20 },
+    top: { pos: [0, 80, 0.02], target: [0, 0, 0], fov: 12 },
+    head: { pos: [7.8, 11.2, 9], target: [7.7, 11.15, 0], fov: 14 },
+    head34: { pos: [13.6, 11.6, 5.6], target: [7.8, 11.1, 0], fov: 13 },
+    foot: { pos: [9, 1.8, 9.5], target: [1.6, 1.1, 0.8], fov: 23 },
+  },
+};
 /** 森の中でとる写真。aperture はレンズの半径、focus はピントの距離（書かなければ target まで） */
 const SHOTS = {
   hero: { pos: [11.3, 1.25, 9.5], target: [0.35, 2.3, 0], fov: 29, focus: 12.2, aperture: 0.075, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
   portrait: { pos: [12.6, 2.5, 7.4], target: [3.86, 3.41, 0.12], fov: 10.6, focus: 10.75, aperture: 0.065 },
+};
+const DINO_SHOTS = {
+  triceratops: {
+    hero: { pos: [10.6, 1.35, 8.6], target: [0.95, 1.72, 0], fov: 25.5, focus: 10.6, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+    portrait: { pos: [9.4, 1.95, 8.4], target: [3.4, 2.2, 0.1], fov: 14.5, focus: 9.75, aperture: 0.055 },
+  },
+  stegosaurus: {
+    hero: { pos: [9.6, 1.3, 10.4], target: [0.05, 1.66, 0], fov: 22.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+    portrait: { pos: [7.4, 1.35, 6.6], target: [2.75, 1.35, 0.1], fov: 15, focus: 7.7, aperture: 0.05 },
+  },
+  pteranodon: {
+    hero: { pos: [9.2, 20.6, 7.6], target: [0.12, 23.82, 0.1], fov: 22.5, focus: 12.7, aperture: 0.05, gap: 9, trees: 60 },
+    portrait: { pos: [4.2, 23.0, 5.6], target: [0.72, 24.1, 0.15], fov: 17, focus: 6.4, aperture: 0.03, gap: 9, trees: 60 },
+  },
+  brachiosaurus: {
+    hero: { pos: [21.5, 1.7, 20.5], target: [0.9, 6.15, 0], fov: 30, focus: 28.5, aperture: 0.07, gap: 0.3, front: [[-0.95, 8.0, 1.2], [-0.7, 10.0, 1.0], [0.92, 9.0, 1.3], [1.05, 7.0, 1.1]], logs: [[-0.55, 3.0, 9, 0.42, 0.4]] },
+    portrait: { pos: [12.6, 10.2, 13.6], target: [7.6, 10.85, 0.3], fov: 10, focus: 14, aperture: 0.06 },
+  },
+};
+const MORNING_PLAIN = { wide: 2.2, open: [75, 120], haze: 0.42, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7), canopy: [0, 0.97] } };
+/** 大きな恐竜のために、空き地と、影を細かく計算する範囲を広げる */
+const DINO_ROOM = {
+  // みんながそろう、広い野原。オープニングは朝、エンディングは夕方
+  ending: { wide: 2.2, open: [75, 120], haze: 0.42, cloud: 0.75, light: { sunDir: sunAt(152, 13), sunColor: V(12.5, 6.4, 2.9), zenith: V(0.15, 0.17, 0.34), horizon: V(0.88, 0.43, 0.21), glow: V(2.2, 0.95, 0.4), fogColor: V(0.2, 0.125, 0.1), canopy: [0, 0.97] } },
+  opening: MORNING_PLAIN,
+  thumbnail: MORNING_PLAIN,
+  pteranodon: { wide: 1.8, open: [13, 25], haze: 0.6, up: 20.6, tall: true, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7) }, focus: { center: V(0.2, 23.8, 0), radius: 4.2, depth: 50 } },
+  brachiosaurus: { wide: 1.8, open: [13, 25], haze: 0.55, focus: { center: V(-0.6, 5.6, 0), radius: 13.6, depth: 60 } },
 };
 /** 森を作るための、カメラの向きと写る幅 */
 const shotView = ({ pos, target, fov, front, logs, gap }) => {
@@ -85,6 +168,38 @@ const photoPose = (trex, look = 1) => {
     tail: [[0, 0.03], [0, 0.05], [0.01, 0.07], [0.02, 0.08], [0.02, 0.08], [0.02, 0.06]],
     arms: { R: [0.1, 0.1, 0], L: [-0.1, 0, 0.1] },
   };
+};
+
+/** 4本足の写真のポーズ：ゆっくり歩いている途中。頭を少しこちらへ向ける */
+const walkPose = (t, look = 1) => {
+  const at = (rest, dx, dy = 0) => [rest[0] + dx, rest[1] + dy];
+  return {
+    hips: { y: -0.02, pitch: 0.01 },
+    legs: { R: { ball: at(restBall(t, "R"), -0.3, 0.02), met: -0.24 }, L: { ball: at(restBall(t, "L"), 0.36), met: 0.1 } },
+    fore: { R: { ball: at(restPalm(t, "R"), 0.24), met: 0.08 }, L: { ball: at(restPalm(t, "L"), -0.3, 0.02), met: -0.22 } },
+    spine: [[0, -0.02 * look], [0, -0.03 * look]],
+    neck: [[0.02, -0.06 * look], [0.02, -0.07 * look], [0.02, -0.07 * look]],
+    head: [0.03, -0.1 * look, 0.05 * look],
+    tail: [[0, 0.04], [0, 0.06], [0.01, 0.08], [0.02, 0.09], [0.03, 0.09], [0.03, 0.08]],
+  };
+};
+/** とんでいる写真のポーズ：手前のつばさを上げて、ゆっくり曲がっている */
+const glidePose = (look = 1) => ({
+  turn: {
+    hips: [0.08, 0, -0.42 * look],
+    neck1: [-0.02, -0.04 * look], neck2: [-0.05, -0.04 * look], neck3: [-0.08, -0.04 * look], head: [-0.16, -0.04 * look, 0.12 * look],
+    "upperArm.R": [0, 0, -0.1], "wing1.R": [0, 0.04, -0.06], "wing2.R": [0, 0.03, -0.06],
+    "upperArm.L": [0, 0, 0.12], "wing1.L": [0, -0.04, 0.06], "wing2.L": [0, -0.03, 0.06],
+    "thigh.R": [0.02, 0.05], "thigh.L": [-0.03, -0.05], "foot.R": [0.12], "foot.L": [0.05],
+  },
+});
+/** 写真のポーズで、足がつく場所 [x, z]（地面を平らにして、ふみかためる） */
+const photoFeet = (t) => {
+  if (t.fly) return [];
+  const R = restBall(t, "R"), L = restBall(t, "L");
+  if (!t.quad) return [[L[0] + 0.62, -0.42], [R[0] - 0.58, 0.42]];
+  const r = restPalm(t, "R"), l = restPalm(t, "L");
+  return [[L[0] + 0.36, L[2]], [R[0] - 0.3, R[2]], [l[0] - 0.3, l[2]], [r[0] + 0.24, r[2]]];
 };
 
 /** 形を見るための、方眼の入った平らな地面 */
@@ -127,39 +242,63 @@ const cubeMaterial = (engine) => {
   });
 };
 
+const STUDIO_LOOK = () => ({ exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 });
 const FOREST_LOOK = () => ({ exposure: num("exposure", 2.6), contrast: num("contrast", 1.75), saturation: num("sat", 1.15), levels: [0.012, 0.8], bloom: 0.1, vignette: 0.3 });
 
-/** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる */
-async function renderClip(engine, trex, canvas) {
-  const W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * SECONDS);
+/** 動画の森の、手前の草とたおれた木 */
+const CLIP_PLANTS = { gap: 9, trees: 96, front: CLIP_VIEW.front, logs: CLIP_VIEW.logs };
+/** カメラが動く範囲を、ぜんぶ含む幅で森を作る */
+const clipViews = ({ camera, seconds, cuts = [0], cutView }) => cuts.map((from, k) => {
+  const to = (cuts[k + 1] ?? seconds) - 1e-3; // カメラを切りかえるときは、それぞれの向きに森を作る
+  const list = Array.from({ length: 13 }, (_, i) => shotView(camera(mix(from, to, i / 12)))), mid = list[6];
+  const off = (v) => v.dir - mid.dir - 2 * Math.PI * Math.round((v.dir - mid.dir) / (2 * Math.PI));
+  const lo = Math.min(...list.map((v) => off(v) - v.half)), hi = Math.max(...list.map((v) => off(v) + v.half));
+  return { ...mid, dir: mid.dir + (lo + hi) / 2, half: (hi - lo) / 2, near: Math.max(...list.map((v) => v.near)), ...CLIP_PLANTS, ...(Array.isArray(cutView) ? cutView[k] : cutView) };
+});
+
+/** カメラが動いて通る所（0.25 秒ごと） */
+const clipEyes = ({ camera, seconds, cuts }) => Array.from({ length: Math.ceil(seconds * 4) }, (_, i) => {
+  const { pos: [x, , z] } = camera(i / 4);
+  return { x, z, view: cuts.findLastIndex((t) => i / 4 >= t) };
+});
+
+/** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる。fps を小さくすると、試し描き用のあらい動きになる */
+async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
+  const FPS = num("fps", clip.fps), W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * clip.seconds);
+  const shutter = num("shutter", 0.5); // 1コマのうち、シャッターが開いている割合。fps=15 の試し描きは 0.25 で本番と同じ長さ
   const sheet = q.get("clip") === "sheet";
   const frames = sheet ? (q.get("frames") ?? "0,12,24,36,48,60,72,84,96,108,118,124,130,140,156,172,184,200").split(",").map(Number) : Array.from({ length: num("to", total) - num("from", 0) }, (_, i) => i + num("from", 0));
   const cols = sheet ? num("cols", 3) : 1;
   engine.renderer.setSize(W * cols, H * (sheet ? Math.ceil(frames.length / cols) : 1), false);
   engine.resize(W, H);
-  const eye = V(0, 0, 0), t0 = performance.now();
+  if (!sheet) navigator.wakeLock?.request("screen").catch(() => {}); // 長くかかるので、描いているあいだは PC を眠らせない
+  const eye = V(0, 0, 0), t0 = performance.now(), actors = clip.actors ?? [{ m: trex, pose: clip.pose, apply: clip.apply }];
   let saving = Promise.resolve();
-  const put = (t) => {
-    const { x, pose } = clipPose(trex, t);
-    trex.group.position.x = x;
-    applyPose(trex, pose);
-    return x;
-  };
+  /** t 秒のポーズにする。返すのは、1ぴき目のポーズ */
+  const put = (t) => actors.map(({ m, pose, apply }) => {
+    const p = pose(t);
+    m.group.position.set(p.x, p.y ?? 0, p.z ?? 0);
+    m.group.rotation.y = p.heading ?? 0;
+    if (food) clip.props(food, t);
+    apply(m, p.pose);
+    return p;
+  })[0];
   for (let i = 0; i < frames.length; i++) {
     const t = frames[i] / FPS;
-    const x = put(t + 0.25 / FPS);
+    const now = put(t + 0.25 / FPS);
     trex.group.updateMatrixWorld(true);
     trex.eyes[0].getWorldPosition(eye);
-    const cam = clipCamera(t);
+    const cam = clip.camera(t);
     // ピントは目に。影の計算は、体のまわりだけ細かく
     const p = V(...cam.pos), axis = V(...cam.target).sub(p).normalize();
     cam.focus = eye.clone().sub(p).dot(axis) + 0.35;
-    engine.focus = { center: V(x - 0.8, 1.9, 0), radius: 7.8, depth: 40 };
-    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (0.5 * s) / FPS), syncEvery: 8 });
-    engine.output(FOREST_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
+    cam.aperture *= forest ? num("lens", 1) : 0; // 重ねる回数が少ない試し描きでは、ぼけを小さくする
+    engine.focus = clip.focus(now);
+    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (shutter * s) / FPS), syncEvery: 8 });
+    engine.output(forest ? FOREST_LOOK() : STUDIO_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
     if (!sheet) {
       await saving; // 前のコマの保存を待つあいだに、このコマを描いておく
-      saving = save(canvas, `v3-f${String(frames[i]).padStart(4, "0")}`, "image/jpeg");
+      saving = save(canvas, `${name}-f${String(frames[i]).padStart(4, "0")}`, "image/jpeg");
       await new Promise((r) => setTimeout(r, 0));
     }
     status(`${i + 1}/${frames.length} コマ（${((performance.now() - t0) / 1000).toFixed(0)} 秒）`);
@@ -175,42 +314,68 @@ async function main() {
   await new Promise((r) => setTimeout(r, 0));
   const engine = new Engine(canvas, num("shadow", 2048));
   const tex = { pebble: pebbleTexture(1024, 40, 7), wrinkle: wrinkleTexture(1024, 7, 21), noise: noiseTexture(512, 3) };
-  const trex = await loadTrex(engine, tex, "/model/");
+  const dino = (q.get("dino") ?? "").replace(/[^a-z]/g, ""); // 書かなければティラノ
+  const load = async (kind) => {
+    const m = await loadTrex(engine, tex, "/model/", !kind || kind === "trex" ? "model" : kind);
+    return Object.assign(m, { quad: Boolean(m.bones["finger.R"]), fly: Boolean(m.bones["wing1.R"]) });
+  };
+  // みんながそろう映像（group.js）では、5ひきを全部読む
+  const kinds = GROUPS[dino] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [dino], loaded = await Promise.all(kinds.map(load)), trex = loaded[0];
+  trex.cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
+  Object.assign(VIEWS, DINO_VIEWS[dino]);
+  Object.assign(SHOTS, DINO_SHOTS[dino]);
   window.__t = { engine, trex, THREE };
 
   const spp = num("spp", 48);
   engine.u.uClay.value = num("clay", 0);
   const forest = q.get("scene") === "forest";
-  const light = LIGHTS[forest ? "morning" : "studio"];
+  const room = DINO_ROOM[dino] ?? {};
+  const light = { ...LIGHTS[forest ? "morning" : "studio"], ...(forest && room.light) };
   if (q.has("sun")) light.sunDir = V(...q.get("sun").split(",").map(Number));
   engine.setLight(light);
   engine.u.uFog.value.set(...light.fog, 0.5);
   engine.u.uGobo.value = tex.noise;
   engine.u.uGap.value = num("gap", 0.46);
+  if (room.open) engine.u.uOpen.value.set(...room.open);
+  if (room.cloud) engine.u.uCloud.value = room.cloud;
+  if (room.haze) engine.u.uFog.value.x *= room.haze; // 遠くから写すので、かすみをうすくする
   engine.u.uGoboShift.value.set(...(q.get("shift") ?? "8,0").split(",").map(Number));
   engine.u.uCanopy.value.set(...(light.canopy ?? [0, 0]));
+  const room0 = room.focus ?? { radius: 7.6, depth: 40 };
+  // 動画：film=episode1 なら、だい1わの場面（時間はサーバーが timeline.ts から計算する）。なければ、動きの試し映像
+  const film = q.get("film"), beats = film && filmBeats(await fetch(`/film/${film}/${dino}.json`).then((r) => r.json()));
+  const make = q.has("clip") && (film ? (m) => FILMS[dino](m, beats) : CLIPS[dino]);
+  // ティラノの試し映像は clip.js、ほかの恐竜は clips.js、だい1わの場面は films.js
+  let food;
+  const clip = make
+    ? { fps: 30, focus: (p) => ({ ...room0, ...(p.radius && { radius: p.radius }), center: V(...p.focus) }), ...make(trex) }
+    : { fps: FPS, seconds: SECONDS, pose: (t) => clipPose(trex, t), apply: applyPose, camera: clipCamera, focus: (p) => ({ center: V(p.x - 0.8, 1.9, 0), radius: 7.8, depth: 40 }) };
   if (forest) {
     status("森を作っています…");
     await new Promise((r) => setTimeout(r, 0));
-    const R = restBall(trex, "R"), L = restBall(trex, "L");
-    if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + R[0], s.tag === "R" ? 0.42 : -0.42]) });
+    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food, clear: clip.clear, eyes: clip.cuts ? clipEyes(clip) : [], plain: clip.plain, lane: clip.lane }).userData.food;
+    else if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
-      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: [[L[0] + 0.62, -0.42], [R[0] - 0.58, 0.42]] });
+      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), press: 4, wide: room.wide, tall: room.tall });
     }
   } else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
 
-  if (q.has("clip")) return renderClip(engine, trex, canvas);
-  let pose = { jaw: num("jaw", 0.13) };
-  if (forest) pose = { ...photoPose(trex, num("look", 1)), ...pose };
+  if (q.has("clip")) return renderClip(engine, trex, canvas, clip, { forest, food, name: film ? `v3-${film}-${dino}` : make ? `v3-${dino}` : "v3" });
+  let pose = { jaw: num("jaw", trex.quad ? 0 : 0.13) };
+  if (trex.fly) {
+    trex.group.position.y = forest ? room.up : 0;
+    pose = q.get("pose") === "rest" ? {} : glidePose(forest ? num("look", 1) : 0);
+    pose.jaw = num("jaw", 0);
+  } else if (forest || (trex.quad && q.get("pose") !== "rest")) pose = { ...(trex.quad ? walkPose : photoPose)(trex, forest ? num("look", 1) : 0), ...pose };
   else if (q.get("pose") !== "rest") {
     const R = restBall(trex, "R"), L = restBall(trex, "L");
     pose.legs = { R: { ball: [R[0] + 0.42, R[1]], met: 0.05 }, L: { ball: [L[0] - 0.42, L[1] + 0.02], met: -0.22, toe: 0.02 } };
     pose.hips = { y: -0.03 };
   }
-  applyPose(trex, pose);
+  (trex.fly ? applyFly : applyPose)(trex, pose);
 
   const names = (q.get("views") ?? "side,front34,front,rear34,head,head34").split(",");
   const W = num("w", 960), H = num("h", 540), cols = Math.min(num("cols", 2), names.length), rows = Math.ceil(names.length / cols);
@@ -225,10 +390,10 @@ async function main() {
     if (az) engine.setLight({ ...light, sunDir: sunAt(Number(az), Number(el)) });
     for (const k of ["pos", "target"]) if (q.has(k)) view[k] = q.get(k).split(",").map(Number);
     for (const k of ["fov", "focus", "aperture"]) if (q.has(k)) view[k] = num(k);
-    const near = /^(head|mouth|foot|arm|portrait)/.test(names[i]);
-    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
+    const near = /^(head|mouth|foot|arm|eye|portrait)/.test(names[i]);
+    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : (forest && room.focus) || { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
     await engine.render(view, { passes: spp, sunSize: 0.03, onProgress: (a, b) => status(`${names[i]} ${a}/${b}`) });
-    engine.output(forest ? FOREST_LOOK() : { exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 }, [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
+    engine.output(forest ? FOREST_LOOK() : STUDIO_LOOK(), [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
   }
   await save(canvas, q.get("save") ?? "v3-sheet");
   status(`できました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）`);

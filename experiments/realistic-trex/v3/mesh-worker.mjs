@@ -1,7 +1,8 @@
 // 形（距離関数）の一部分ずつを、三角形のメッシュにする（build.mjs から、いくつも同時に動かす）。
-import { parentPort } from "node:worker_threads";
+import { parentPort, workerData } from "node:worker_threads";
 import { clamp } from "../../../scripts/dino3d/sdf.mjs";
-import { BONES, paint, sdBase, sdf, skin } from "./sculpt.mjs";
+
+const { BONES, paint, sdBase, sdf, skin } = await import(workerData.sculpt); // 恐竜ごとの形
 
 const B = 14; // 1つのかたまりのマス目の数（build.mjs と同じにする）
 const STEP = 3; // まず、この間かくで粗く測る
@@ -23,7 +24,7 @@ function meshBlock(region, higher, [bi, bj, bk]) {
   let neg = 0, pos = 0;
   const val = (i, j, k) => sdf(o[0] + i * h, o[1] + j * h, o[2] + k * h);
   for (let k = -1; k <= B; k += STEP) for (let j = -1; j <= B; j += STEP) for (let i = -1; i <= B; i += STEP) field[at(i, j, k)] = val(i, j, k);
-  const far = STEP * h * 0.87 * 1.35;
+  const far = STEP * h * 0.87 * (region.slack ?? 1.35);
   for (let k = -1; k < B; k += STEP)
     for (let j = -1; j < B; j += STEP)
       for (let i = -1; i < B; i += STEP) {

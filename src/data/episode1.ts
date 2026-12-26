@@ -5,10 +5,12 @@ import type { Episode } from "./types";
 export const episode1: Episode = {
   id: "episode1",
   title: "きょうりゅう だいしゅうごう！",
+  thumbnail: "film/episode1/thumbnail.jpg",
   voice: { speaker: 3, speed: 0.95, credit: "VOICEVOX:ずんだもん" },
   opening: {
     narration: "きょうりゅう だいしゅうごう！ きょうは、げんきな きょうりゅうたちが あそびに きたよ。",
     subtitle: "げんきな きょうりゅうたちが あそびに きたよ",
+    film: "film/episode1/opening.mp4",
   },
   dinos: [
     {
@@ -19,6 +21,7 @@ export const episode1: Episode = {
       color: "#6cc070",
       accent: "#fbe29a",
       action: "roar",
+      film: "film/episode1/trex.mp4",
       narration:
         "さいしょは ティラノサウルス！ おおきな くちと するどい はで、ガオーッと ほえるよ。きょうりゅうの おうさまなんだ。",
       real: {
@@ -36,6 +39,7 @@ export const episode1: Episode = {
       color: "#f2a65a",
       accent: "#fff1c9",
       action: "headbutt",
+      film: "film/episode1/triceratops.mp4",
       narration:
         "つぎは トリケラトプス！ あたまに つのが さんぼん あるよ。おおきな えりまきで からだを まもるんだ。",
     },
@@ -47,6 +51,7 @@ export const episode1: Episode = {
       color: "#79b8e8",
       accent: "#e3f3ff",
       action: "longneck",
+      film: "film/episode1/brachiosaurus.mp4",
       narration:
         "こんどは ブラキオサウルス！ ながーい くびを のばして、たかい きの はっぱを むしゃむしゃ たべるよ。",
     },
@@ -58,6 +63,7 @@ export const episode1: Episode = {
       color: "#b58ad6",
       accent: "#f6c86b",
       action: "tailswing",
+      film: "film/episode1/stegosaurus.mp4",
       narration:
         "ステゴサウルスも きたよ！ せなかに おおきな いたが ならんでいて、しっぽの トゲを ぶんぶん ふるんだ。",
     },
@@ -69,6 +75,7 @@ export const episode1: Episode = {
       color: "#f08fb0",
       accent: "#ffe0ea",
       action: "fly",
+      film: "film/episode1/pteranodon.mp4",
       narration:
         "さいごは プテラノドン！ おおきな つばさを ひろげて、おそらを すいすい とんでいくよ。",
     },
@@ -77,5 +84,6 @@ export const episode1: Episode = {
     narration: "みんな、あえて よかったね！ また いっしょに あそぼうね。ばいばーい！",
     title: "またね！",
     subtitle: "また いっしょに あそぼうね",
+    film: "film/episode1/ending.mp4",
   },
 };

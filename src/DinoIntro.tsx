@@ -6,6 +6,7 @@ import type { AudioAvailability, Episode, SceneTiming } from "./data/types";
 import { BoutScene } from "./scenes/BoutScene";
 import { DinoScene } from "./scenes/DinoScene";
 import { Ending } from "./scenes/Ending";
+import { FilmScene } from "./scenes/FilmScene";
 import { Opening } from "./scenes/Opening";
 import { Dino3DScene, has3D } from "./scenes/Dino3DScene";
 import { SceneWithReal } from "./scenes/RealCut";
@@ -49,6 +50,8 @@ export const DinoIntro: React.FC<DinoIntroProps> = ({ episode, scenes, audio }) 
             <Ending episode={episode} timing={t} audio={audio} />
           ) : t.key === "bout" ? (
             <BoutScene episode={episode} timing={t} audio={audio} />
+          ) : dino && t.film ? (
+            <FilmScene episodeId={episode.id} dino={dino} timing={t} film={t.film} audio={audio} index={index} colors={colors} />
           ) : dino && has3D(dino.kind) ? (
             <Dino3DScene episodeId={episode.id} dino={dino} timing={t} audio={audio} index={index} colors={colors} />
           ) : dino ? (

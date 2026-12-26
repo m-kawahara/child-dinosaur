@@ -7,7 +7,8 @@ export const TITLE_COLORS = ["#ff7b54", "#ffb938", "#5cc46b", "#4aa8e8", "#b58ad
 
 /**
  * シールのような文字。1文字ずつ色を変えて少し傾け、こい紫でふちどる。
- * text は空白で行を分ける。delay を渡すと1文字ずつ上から落ちてきて弾む（undefined なら止まったまま）
+ * text は空白で行を分ける。delay を渡すと1文字ずつ上から落ちてきて弾む（undefined なら止まったまま）。
+ * sink は、弾むときに下へ行きすぎてよい長さ（px）。すぐ下に顔があるときは小さくする
  */
 export const StickerText: React.FC<{
   text: string;
@@ -16,7 +17,8 @@ export const StickerText: React.FC<{
   colors?: string[];
   lineHeight?: number;
   letterSpacing?: number;
-}> = ({ text, size, delay, colors = TITLE_COLORS, lineHeight = 1.12, letterSpacing = 4 }) => {
+  sink?: number;
+}> = ({ text, size, delay, colors = TITLE_COLORS, lineHeight = 1.12, letterSpacing = 4, sink = Infinity }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   let n = 0;
@@ -39,7 +41,8 @@ export const StickerText: React.FC<{
                   WebkitTextStroke: `${size * 0.13}px ${INK}`,
                   paintOrder: "stroke fill",
                   textShadow: `0 ${size * 0.1}px 0 ${INK}`,
-                  transform: `translateY(${(1 - s) * -400 + wobble + lift}px) rotate(${tilt}deg) scale(${s})`,
+                  transform: `translateY(${Math.min((1 - s) * -400, sink) + wobble + lift}px) rotate(${tilt}deg) scale(${sink < Infinity ? Math.min(s, 1.15) : s})`,
+                  transformOrigin: sink < Infinity ? "50% 85%" : undefined, // 大きくなるときも、下へ広がらないように
                 }}
               >
                 {ch}

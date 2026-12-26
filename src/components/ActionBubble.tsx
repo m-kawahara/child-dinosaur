@@ -34,8 +34,9 @@ export const ActionBubble: React.FC<{
         viewBox="0 0 90 70"
         style={{ position: "absolute", bottom: -56, [tail]: 40, transform: tail === "right" ? "scaleX(-1)" : undefined }}
       >
-        <path d="M10 4 L 80 4 L 6 66 Z" fill="#fff" stroke={INK} strokeWidth={8} strokeLinejoin="round" />
-        <rect x={14} y={0} width={64} height={8} fill="#fff" />
+        {/* 白い所は、ふきだしの中まで重ねて、つなぎめの線をかくす。ふちは、ふきだしのふちの中（y=10）から始める */}
+        <path d="M10 0 L 84.8 0 L 6 66 L 10 10 Z" fill="#fff" />
+        <path d="M10 10 L 6 66 L 72.8 10" fill="none" stroke={INK} strokeWidth={8} strokeLinejoin="round" strokeLinecap="round" />
       </svg>
     </div>
   );

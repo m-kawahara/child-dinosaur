@@ -20,29 +20,43 @@ function jointNow(t, name) {
 }
 
 /**
- * 足を1本曲げる。ball は指の付け根の位置 [x, y]（体の座標）、met / toe は足の甲と指の角度の、もとの形からの差。
+ * 足を1本曲げる（names は骨の名前、bend は中の関節が前へ出る 1 か、後ろへ出る -1）。ball は指の付け根の位置 [x, y]（体の座標）、met / toe は足の甲と指の角度の、もとの形からの差。
  * splay は足先を外へ向ける角度、side は足ぜんたいを横へ開く角度、yaw は足ぜんたいを左右へ向ける角度
  */
-function solveLeg(t, tag, { ball, met = 0, toe = 0, splay = 0, side = 0, yaw = 0 }) {
-  const hip = t.rest[`thigh.${tag}`], knee = t.rest[`shin.${tag}`], ankle = t.rest[`foot.${tag}`], bl = t.rest[`toe.${tag}`];
+const HIND = ["thigh", "shin", "foot", "toe"];
+function solveLeg(t, tag, { ball, met = 0, toe = 0, splay = 0, side = 0, yaw = 0 }, names = HIND, bend = 1) {
+  const [n1, n2, n3, n4] = names.map((n) => `${n}.${tag}`);
+  const hip = t.rest[n1], knee = t.rest[n2], ankle = t.rest[n3], bl = t.rest[n4];
   const LF = len(hip, knee), LT = len(knee, ankle), LM = len(ankle, bl);
-  const j = jointNow(t, `thigh.${tag}`);
+  const j = jointNow(t, n1);
   const metA = ang(bl, ankle) + met;
   const an = [ball[0] + LM * Math.cos(metA), ball[1] + LM * Math.sin(metA)];
   const d = Math.min(Math.max(len(j.p, an), Math.abs(LF - LT) + 1e-3), LF + LT - 2e-3);
-  const k = Math.acos((LF * LF + d * d - LT * LT) / (2 * LF * d));
+  const k = bend * Math.acos((LF * LF + d * d - LT * LT) / (2 * LF * d));
   const base = ang(j.p, an);
   const kn = [j.p[0] + LF * Math.cos(base + k), j.p[1] + LF * Math.sin(base + k)];
   const an2 = [j.p[0] + d * Math.cos(base), j.p[1] + d * Math.sin(base)];
   const upper = wrap(ang(j.p, kn) - ang(hip, knee)), lower = wrap(ang(kn, an2) - ang(knee, ankle));
   const foot = wrap(ang(an, ball) - ang(ankle, bl)), toes = wrap(toe);
-  t.bones[`thigh.${tag}`].rotation.set(side, yaw, upper - j.a);
-  t.bones[`shin.${tag}`].rotation.set(0, 0, lower - upper);
-  t.bones[`foot.${tag}`].rotation.set(-side, splay, foot - lower);
-  t.bones[`toe.${tag}`].rotation.set(0, 0, toes - foot);
+  t.bones[n1].rotation.set(side, yaw, upper - j.a);
+  t.bones[n2].rotation.set(0, 0, lower - upper);
+  t.bones[n3].rotation.set(-side, splay, foot - lower);
+  t.bones[n4].rotation.set(0, 0, toes - foot);
+}
+
+/** 空をとぶポーズ。turn は骨ごとの角度 [z（上下）, y（左右）, x（ひねり・はばたき）] */
+export function applyFly(t, { at = [0, 0, 0], jaw = 0, turn = {} } = {}) {
+  for (const [name, bone] of Object.entries(t.bones)) {
+    const [z = 0, y = 0, x = 0] = turn[name] ?? [];
+    bone.rotation.set(x, y, z);
+  }
+  t.bones.hips.position.copy(t.restPos.hips).add({ x: at[0], y: at[1], z: at[2] });
+  t.bones.jaw.rotation.z = t.gape - jaw;
 }
 
 export const restBall = (t, tag) => [...t.rest[`toe.${tag}`]];
+const FORE = ["upperArm", "forearm", "hand", "finger"];
+export const restPalm = (t, tag) => [...t.rest[`finger.${tag}`]];
 
 /** ポーズ。角度はラジアンで、もとの形からの差 */
 export function applyPose(t, p = {}) {
@@ -62,6 +76,12 @@ export function applyPose(t, p = {}) {
   for (const tag of ["R", "L"]) {
     const l = p.legs?.[tag] ?? {};
     solveLeg(t, tag, { ...l, ball: l.ball ?? restBall(t, tag) });
+    // 4本足の恐竜の前足は、ひじが後ろへ曲がる足として動かす
+    if (b[`finger.${tag}`]) {
+      const f = p.fore?.[tag] ?? {};
+      solveLeg(t, tag, { ...f, ball: f.ball ?? restPalm(t, tag) }, FORE, -1);
+      continue;
+    }
     const a = p.arms?.[tag] ?? [];
     set(`upperArm.${tag}`, a[0] ?? 0, a[3] ?? 0, 0);
     set(`forearm.${tag}`, a[1] ?? 0);

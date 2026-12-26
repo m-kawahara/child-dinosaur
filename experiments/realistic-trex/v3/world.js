@@ -181,7 +181,7 @@ const litterTexture = (seed) =>
 /** 林の中は、空の光もとどきにくい */
 const GLOOM = /* glsl */ `
 uniform sampler2D uNoise;
-float gloom(vec3 p) { return mix(1.0, 0.3 + 0.5 * clamp(p.y / 16.0, 0.0, 1.0), smoothstep(8.0, 20.0, length(p.xz))); }
+float gloom(vec3 p) { return mix(1.0, 0.3 + 0.5 * clamp(p.y / 16.0, 0.0, 1.0), smoothstep(8.0, 20.0, length(p.xz) * 7.0 / uOpen.x)); }
 `;
 const leafFrag = /* glsl */ `
 ${COMMON}
@@ -229,11 +229,11 @@ const clods = (x, z, feet) => {
   const a = value(x * 1.7, z * 1.7), b = value(x * 4.3 + 7, z * 4.3), c = value(x * 10.7, z * 10.7 + 3), d = value(x * 23, z * 23);
   return rim + (0.6 + 0.4 * k) * k * (0.075 * a + 0.05 * Math.max(b, -0.15) + 0.026 * Math.max(c, -0.1) + 0.012 * d) - 0.012;
 };
-let FEET = [];
+let FEET = [], WIDE = 1, FLAT = 1.6;
 export const groundHeight = (x, z) => {
   const r = Math.hypot((x - 0.4) * 0.8, z);
-  const k = step(0, 1, (r - 1.6) / 5);
-  return bump(x, z) * 0.1 * k + Math.max(0, r - 30) * 0.012 + (r < 26 ? clods(x, z, FEET) : 0);
+  const k = step(0, 1, (r - FLAT) / WIDE / 5);
+  return bump(x, z) * 0.1 * k + Math.max(0, r - 30 * WIDE) * 0.012 + (r < 26 * WIDE ? clods(x, z, FEET) : 0);
 };
 
 const groundFrag = /* glsl */ `
@@ -241,7 +241,7 @@ ${COMMON}
 varying vec3 vW, vN;
 uniform sampler2D uPebble;
 uniform sampler2D uWrinkle;
-uniform vec4 uFeet[2];
+uniform vec4 uFeet[4];
 ${GLOOM}
 void main() {
   vec2 p = vW.xz;
@@ -251,7 +251,7 @@ void main() {
   float damp = smoothstep(0.56, 0.42, n1.b * 0.55 + n2.g * 0.45);
   // 足のまわりの土は、ふみかためられて暗い
   float foot = 0.0;
-  for (int i = 0; i < 2; i++) foot = max(foot, uFeet[i].w * smoothstep(0.62, 0.22, length((p - uFeet[i].xy) * vec2(0.78, 1.15))));
+  for (int i = 0; i < 4; i++) foot = max(foot, uFeet[i].w * smoothstep(0.62, 0.22, length((p - uFeet[i].xy) * vec2(0.78, 1.15))));
   vec2 g = (clod.rg - 0.5) * 4.0 * 0.3 * (1.0 - 0.6 * moss) + (grit.rg - 0.5) * 4.0 * 0.38 + (crack.rg - 0.5) * 4.0 * 0.26 * (1.0 - moss) + (n3.rg - 0.5) * 0.9;
   vec3 N = normalize(normalize(vN) - vec3(g.x, 0.0, g.y));
   vec3 V = normalize(uCam - vW);
@@ -294,6 +294,26 @@ void main() {
   gl_FragColor = vec4(haze(c, vW), 1.0);
 }`;
 
+/** 遠くの火山：溶岩の流れたすじ。ふもとは森、空気でうすく青い */
+const volcanoFrag = /* glsl */ `
+${COMMON}
+varying vec3 vW, vN;
+uniform sampler2D uNoise;
+uniform vec4 uTop; // x, z, 高さ, すその広さ
+void main() {
+  vec2 d = vW.xz - uTop.xy;
+  float h = vW.y / uTop.z, a = atan(d.y, d.x) / (2.0 * PI);
+  float rill = texture(uNoise, vec2(a * 9.0, h * 0.35)).g * 0.6 + texture(uNoise, vec2(a * 23.0, h * 0.8 + 0.3)).b * 0.4;
+  vec4 n = texture(uNoise, vW.xz * 0.012 + vW.y * 0.01);
+  vec3 N = normalize(normalize(vN) + 0.9 * vec3(cos(a * 6.2832 + 1.57), 0.0, sin(a * 6.2832 + 1.57)) * (rill - 0.5));
+  vec3 rock = mix(vec3(0.026, 0.022, 0.022), vec3(0.075, 0.055, 0.045), smoothstep(0.38, 0.62, rill));
+  vec3 wood = vec3(0.035, 0.055, 0.025) * (0.7 + 0.6 * n.b);
+  vec3 albedo = mix(wood, rock, smoothstep(0.24, 0.5, h + 0.35 * (n.g - 0.5) + 0.25 * (rill - 0.5)));
+  vec3 c = albedo / PI * (uSunColor * max(dot(N, uSunMean), 0.0) + uSkyIrr * (0.6 + 0.4 * N.y));
+  c = mix(c, uHorizon * vec3(0.62, 0.7, 0.82), 0.4);
+  gl_FragColor = vec4(haze(c, vW), 1.0);
+}`;
+
 // ---------- 部品の形 ----------
 /** 弓なりにたれる葉。根もとが原点、y が上、+z の向きへのびる。長さ 1 */
 const frondGeometry = (rise, droop, width, fold = 0.16) => {
@@ -325,9 +345,19 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
 /**
  * views … 写真をとるカメラの一覧。{ pos: [x, z], dir: 向き, half: 写る幅の半分の角度, near: ここより手前には大きなものを置かない距離,
  *          trees: 木の数, front: 手前にぼけて写る葉 [左右 -1〜1, 距離, 大きさ], logs: たおれた木 [左右, near からの距離, 長さ, 太さ, 向き] }
+ * feet … 足あとの場所。はじめの press 個は、ふまれて土が暗くなる
+ * wide … 大きくすると、大きな恐竜のために空き地を広げる。tall … 空から見えるように、木の先まで葉をつける
+ * lane … 恐竜が歩く道（z = 0）の、x のはじめと終わり。ここには何も生やさない
+ * clear … [{ eye, path }, ...]。カメラ eye と、とぶ道 path のあいだに木を生やさない
+ * eyes … [{ x, z, view }, ...]。カメラが動いて通る所と、views の何番目か。レンズのすぐ前をシダがふさがないように、まわりのシダを取りのぞく
+ *          （手前の葉 front は、そのカメラには写したいので、ほかのカメラのじゃまになるときだけ）
+ * plain … 恐竜がみんなそろう、広い野原にする。{ flat: まん中の平らな所の半径, grove: 遠くの林 [はじめ, 終わり]（カメラからの距離）, trees: 木の数,
+ *          lanes: 恐竜が歩く道 [[x0, z0, x1, z1, はば], ...], volcano: 火山 [x, z, 高さ, すその広さ] }
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear = [], eyes = [], plain, lane = [-9 * wide, 9 * wide] } = {}) {
   FEET = feet;
+  WIDE = wide;
+  FLAT = plain?.flat ?? 1.6 * wide;
   const r = rng(seed);
   const group = new THREE.Group();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -351,7 +381,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
   {
     const RINGS = 420, SEG = 720, pos = [], idx = [];
     for (let i = 0; i <= RINGS; i++) {
-      const rad = i < 330 ? 0.02 + 15 * Math.pow(i / 330, 1.25) : 15.02 + 180 * Math.pow((i - 330) / 90, 2.4);
+      const rad = i < 330 ? 0.02 + 15 * wide * Math.pow(i / 330, 1.25) : 15 * wide + 0.02 + 180 * Math.pow((i - 330) / 90, 2.4);
       for (let k = 0; k < SEG; k++) {
         const x = 0.5 + rad * Math.cos((k / SEG) * TAU), z = rad * Math.sin((k / SEG) * TAU);
         pos.push(x, groundHeight(x, z), z);
@@ -369,7 +399,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     for (let i = 0; i < nr.count; i++) if (nr.getY(i) < 0) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: plainVert, fragmentShader: groundFrag, side: THREE.DoubleSide,
-      uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uFeet: { value: [0, 1].map((i) => new THREE.Vector4(...(feet[i] ?? [0, 0]), 0, feet[i] ? 1 : 0)) } },
+      uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uFeet: { value: [0, 1, 2, 3].map((i) => new THREE.Vector4(...(feet[i] ?? [0, 0]), 0, feet[i] && i < press ? 1 : 0)) } },
     }));
     mesh.frustumCulled = false;
     group.add(mesh);
@@ -385,8 +415,13 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     return { x: v.pos[0] + d * Math.cos(t), z: v.pos[1] + d * Math.sin(t), d };
   };
   /** カメラと恐竜のあいだ、恐竜の通り道 */
+  const inLane = (x, z, room) => plain.lanes.some(([x0, z0, x1, z1, w]) => {
+    const dx = x1 - x0, dz = z1 - z0, k = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - x0 - k * dx, z - z0 - k * dz) < w + room;
+  });
   const blocked = (x, z, room) => {
-    if (Math.abs(z) < 2.2 + room && x > -9 - room && x < 9 + room) return true;
+    if (plain) return inLane(x, z, room);
+    if (Math.abs(z) < 2.2 * wide + room && x > lane[0] - room && x < lane[1] + room) return true;
     return views.some((v) => {
       const dx = x - v.pos[0], dz = z - v.pos[1], d = Math.hypot(dx, dz);
       let t = Math.atan2(dz, dx) - v.dir;
@@ -399,51 +434,55 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
   const fern = [fernTexture(11), fernTexture(12)];
   const shapes = [frondGeometry(1.05, 1.5, 0.3), frondGeometry(1.25, 2.0, 0.28), frondGeometry(0.85, 1.35, 0.34), frondGeometry(1.35, 1.6, 0.27)];
   const fronds = shapes.map(() => []);
-  const plant = (x, z, size, n, light = 1) => {
+  const plant = (x, z, size, n, light = 1, own) => {
     const y = groundHeight(x, z) - 0.02, a0 = r() * TAU;
+    // 取りのぞくシダも乱数は同じだけ使う（ほかの草や木の場所が変わらないように）
+    const drop = eyes.some((e) => e.view !== own && Math.hypot(x - e.x, z - e.z) < 0.5 + 1.4 * size);
     for (let i = 0; i < n; i++) {
       const inner = r(), l = size * (0.62 + 0.55 * r());
-      const old = r() < 0.12;
-      fronds[Math.floor(r() * 4)].push({
+      const old = r() < 0.12, list = fronds[Math.floor(r() * 4)];
+      const frond = {
         p: [x + 0.05 * size * (r() - 0.5), y, z + 0.05 * size * (r() - 0.5)],
         e: [(old ? 0.35 : -0.42 * inner) + 0.12, a0 + (i / n) * TAU + 0.5 * (r() - 0.5), 0.35 * (r() - 0.5)], s: [l, l, l],
         c: old ? [1.7 * light, 0.95 * light, 0.75 * light, 0.2] : green(light * (0.6 + 0.6 * r()), 0.5 * r()),
-      });
+      };
+      if (!drop) list.push(frond);
     }
   };
   const clumpy = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.55 + 2 * Math.sin(z * 0.37)) * Math.cos(z * 0.5 + 1.7);
   // 空き地：小さなシダがまばらに
-  for (let i = 0; i < 520; i++) {
-    const q = r() * TAU, d = 1.8 + 11 * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
-    if (Math.abs(z) < 1.35 && x > -8 && x < 9) continue;
+  for (let i = 0; i < 520 * wide * wide; i++) {
+    const q = r() * TAU, d = 1.8 + 11 * wide * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
+    if (plain ? inLane(x, z, 0) : Math.abs(z) < 1.35 && x > -8 && x < 9) continue;
     if (r() > 0.1 + 0.55 * clumpy(x * 1.7, z * 1.7) ** 2) continue;
     plant(x, z, 0.16 + 0.32 * r() ** 2, 5 + Math.floor(5 * r()), 0.9);
   }
-  // 林のふち：大きなシダのしげみ
-  for (let i = 0; i < 520; i++) {
-    const { x, z } = spot(-1.5, 34, 1.15, 1.5);
+  // 林のふち：大きなシダのしげみ（野原では、遠くまで）
+  for (let i = 0; i < (plain ? 1500 : 520); i++) {
+    const { x, z } = plain ? spot(-12, plain.grove[0] - 20, 1.15, 1.3) : spot(-1.5, 34, 1.15, 1.5);
     if (blocked(x, z, 0.4) || r() > 0.25 + 0.75 * clumpy(x, z)) continue;
     plant(x, z, 0.55 + 0.75 * r(), 9 + Math.floor(8 * r()));
   }
   // 手前：画面のすみに、大きくぼけて写りこむ葉
-  for (const v of views) for (const [side, d, size] of v.front ?? []) {
+  for (const [k, v] of views.entries()) for (const [side, d, size] of v.front ?? []) {
     const t = v.dir + v.half * side;
-    plant(v.pos[0] + d * Math.cos(t), v.pos[1] + d * Math.sin(t), size, 14, 0.8);
+    plant(v.pos[0] + d * Math.cos(t), v.pos[1] + d * Math.sin(t), size, 14, 0.8, k);
   }
 
   const stone = () => new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: stoneFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble } } });
   const trunkG = new THREE.CylinderGeometry(0.72, 1.12, 1, 14, 5);
-  const trunks = [];
+  const trunks = [], spires = []; // spires は、先が細くとがった幹
   {
     // ---- 針葉樹の林 ----
-    const cards = [], bushes = [];
-    const conifer = (x, z, dist, low) => {
-      const y0 = groundHeight(x, z), H = 22 + 12 * r(), R = 2.4 + 1.8 * r();
+    const cards = [], bushes = [], pointed = tall || Boolean(plain); // 木の先まで見えるときは、先をとがらせる
+    const conifer = (x, z, dist, low, slim = 1) => {
+      const y0 = groundHeight(x, z), H = 22 + 12 * r(), R = (2.4 + 1.8 * r()) * slim * (plain ? 1.25 : 1);
       const rad = 0.24 + 0.42 * r() ** 1.6, lx = 0.05 * (r() - 0.5), lz = 0.05 * (r() - 0.5), tone = 0.75 + 0.5 * r();
-      trunks.push({ p: [x, y0 + H * 0.5 - 0.4, z], e: [lx, r() * TAU, lz], s: [rad, H, rad], c: [0.12 * tone, 0.085 * tone, 0.062 * tone, -0.9] });
-      const top = Math.min(H * 0.97, 5 + dist * 0.36);
-      for (let h = low; h < top; h += 0.42 + 0.3 * r()) {
-        const L = (R * Math.min(1, Math.pow(1.25 - h / H, 0.75)) + 0.4) * (0.6 + 0.6 * r()), a0 = r() * TAU;
+      (pointed ? spires : trunks).push({ p: [x, y0 + H * 0.5 - 0.4, z], e: [lx, r() * TAU, lz], s: [rad, H, rad], c: [0.12 * tone, 0.085 * tone, 0.062 * tone, -0.9] });
+      const top = Math.min(H * 0.97, pointed ? 99 : 5 + dist * 0.36 * wide);
+      const sparse = plain ? 1.45 : tall ? 1 + Math.max(0, dist - 40) / 70 : 1;
+      for (let h = tall ? H * 0.45 : low; h < top; h += (0.42 + 0.3 * r()) * sparse * (pointed ? mix(1, 0.45, h / H) : 1)) {
+        const L = (pointed ? R * 0.95 * Math.pow(1.02 - h / H, 0.62) + 0.3 : R * Math.min(1, Math.pow(1.25 - h / H, 0.75)) + 0.4) * (0.6 + 0.6 * r()) * Math.sqrt(sparse), a0 = r() * TAU;
         for (let i = 0; i < 5; i++) {
           const q = a0 + (i / 5) * TAU + 0.8 * (r() - 0.5), l = L * (0.6 + 0.6 * r());
           const e = [1.35 + 0.5 * r(), q, 1.4 * (r() - 0.5)];
@@ -473,27 +512,66 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
       }
     };
     const spots = [];
+    const hides = (x, z) => clear.some(({ eye, path }) => path.some(([px, pz]) => {
+      const ax = px - eye[0], az = pz - eye[1], d = Math.hypot(ax, az), bx = x - eye[0], bz = z - eye[1];
+      const along = (bx * ax + bz * az) / d;
+      return along > 0 && along < d + 7 && Math.abs(bx * az - bz * ax) / d < 4.2;
+    }));
     const gap = (x, z) => views.some((v) => {
       const dx = x - v.pos[0], dz = z - v.pos[1], t = Math.atan2(dz, dx) - v.dir;
       const side = (t - TAU * Math.round(t / TAU)) / v.half;
       return Math.hypot(dx, dz) > v.near + 14 && Math.abs(side - (v.gap ?? 0.2)) < 0.2 && r() < 0.85;
     });
-    for (let i = 0, n = 0; i < 9000 && n < views.reduce((s, v) => s + (v.trees ?? 64), 0); i++) {
+    // 野原：遠くの林と、ぽつぽつ生えたしげみ・木生シダ
+    for (let i = 0; plain && i < plain.trees; i++) {
+      const { x, z, d } = spot(plain.grove[0], plain.grove[1], 1.2, 1.2);
+      conifer(x, z, d, 1.5 + 3 * r());
+    }
+    for (let i = 0; plain && i < 330; i++) {
+      const { x, z, d } = spot(8, plain.grove[0] + 8, 1.2, 0.8);
+      if (blocked(x, z, 2)) continue;
+      if (r() < 0.16) treeFern(x, z, 0.8 + 3 * r(), 1.4 + 1.1 * r());
+      else bushAt(x, z, 0.8 + 2.2 * r(), 0.7 + 1.6 * r(), d > 60 ? 1.8 : 1);
+    }
+    for (let i = 0, n = 0; !plain && i < 9000 && n < views.reduce((s, v) => s + (v.trees ?? 64), 0); i++) {
       const { x, z, d } = spot(5, 66, 1.25, 1.1);
-      if (gap(x, z) || blocked(x, z, 2.5) || Math.hypot(x, z) < 9 || spots.some(([sx, sz, sr]) => Math.hypot(sx - x, sz - z) < sr)) continue;
+      if (gap(x, z) || hides(x, z) || blocked(x, z, 2.5) || Math.hypot(x, z) < 9 * wide || spots.some(([sx, sz, sr]) => Math.hypot(sx - x, sz - z) < sr)) continue;
       spots.push([x, z, 1.7 + 0.025 * d]);
       conifer(x, z, d, r() < 0.35 ? 2.6 + 2.5 * r() : 5 + 6 * r());
       n++;
     }
-    for (let i = 0, n = 0; i < 2000 && n < views.reduce((s, v) => s + (v.trees ?? 64) * 0.55, 0); i++) {
+    for (let i = 0, n = 0; !plain && i < 2000 && n < views.reduce((s, v) => s + (v.trees ?? 64) * 0.55, 0); i++) {
       const { x, z } = spot(2, 40, 1.2, 1.3);
-      if (blocked(x, z, 1.8) || Math.hypot(x, z) < 8.5) continue;
+      if (blocked(x, z, 1.8) || Math.hypot(x, z) < 8.5 * wide) continue;
       if (r() < 0.2) treeFern(x, z, 0.8 + 2.6 * r(), 1.4 + 0.9 * r());
       else bushAt(x, z, 0.8 + 1.5 * r(), 0.8 + 1.9 * r());
       n++;
     }
+    // 空からの眺め：遠くまで続く森
+    if (tall) for (let i = 0; i < 420 * views.length; i++) {
+      const { x, z, d } = spot(50, 190, 1.3, 0.8);
+      if (!hides(x, z) && !spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) conifer(x, z, d, 0);
+    }
+    // 恐竜が食べる枝：幹 trunk から tip へのびる枝（bough）と、口でちぎれる先の葉（sprig）。動かすのは main.js
+    if (food) {
+      const [tx, tz] = food.trunk, [mx, my, mz] = food.tip, y1 = my + 0.45, yaw = Math.atan2(mx - tx, mz - tz), long = Math.hypot(mx - tx, my - y1, mz - tz);
+      conifer(tx, tz, 40, 6.5, 0.5);
+      const at = (k) => [mix(tx, mx, k), mix(y1, my, k), mix(tz, mz, k)];
+      const twig = (list, k, turn, l) => {
+        for (const roll of [0, 1.35]) list.push({ p: at(k), e: [1.45 + 0.35 * r(), yaw + turn, roll + 0.5 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(0.75 + 0.5 * r(), 0.5 * r()) });
+      };
+      const stem = (a, b, w) => ({ p: at((a + b) / 2), e: [Math.PI / 2 + Math.asin((y1 - my) / long), yaw, 0], s: [w, long * (b - a), w], c: [0.1, 0.07, 0.05, -0.9] });
+      const bough = [], sprig = [];
+      for (let i = 0; i < 46; i++) twig(bough, 0.2 + 0.62 * (i / 46), (i % 2 ? 1 : -1) * (0.35 + 0.6 * r()), (0.8 + 0.5 * r()) * (1 - 0.5 * (i / 46)));
+      // 口にくわえる葉は、横から見てもわかるように、いろいろな向きにたらす
+      for (let i = 0; i < 26; i++) {
+        const l = 0.36 + 0.24 * r();
+        sprig.push({ p: at(0.84 + 0.14 * r()), e: [1.5 + 1.1 * r(), yaw + 2.6 * (r() - 0.5), 2.8 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(1.25 + 0.6 * r(), 0.3 + 0.5 * r()) });
+      }
+      group.userData.food = { bough, sprig, stems: [stem(0, 0.85, 0.045), stem(0.83, 0.99, 0.02)], root: [tx, y1, tz], tip: food.tip };
+    }
     // いちばん奥：かすんだ緑のかべ
-    for (const v of views) for (let i = 0; i < 26; i++) {
+    if (!plain) for (const v of views) for (let i = 0; i < 26; i++) {
       const side = 1.25 * ((2 * (i + r())) / 26 - 1), t = v.dir + v.half * side, d = v.near + 58 + 26 * r();
       if (Math.abs(side - (v.gap ?? 0.2)) < 0.16) continue;
       bushAt(v.pos[0] + d * Math.cos(t), v.pos[1] + d * Math.sin(t), 5 + 3 * r(), 11 + 12 * r(), 3.4, 0.9);
@@ -503,7 +581,14 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     const cp = card.attributes.position;
     for (let i = 0; i < cp.count; i++) cp.setZ(i, 0.16 * cp.getY(i) ** 2);
     card.computeVertexNormals();
-    instanced(card, leafMat(sprayTexture(21), 0.5), cards, false);
+    const spray = leafMat(sprayTexture(21), 0.5), eat = group.userData.food;
+    instanced(card, spray, cards, false);
+    if (eat) {
+      ["bough", "sprig"].forEach((k, i) => {
+        eat[k] = [instanced(card, spray, eat[k], true, spray.uniforms.uAlpha.value), instanced(trunkG, stone(), [eat.stems[i]], true)];
+      });
+      for (const m of [...eat.bough, ...eat.sprig]) m.matrixAutoUpdate = false;
+    }
     instanced(new THREE.PlaneGeometry(1, 1), leafMat(bushTexture(31), 0.5), bushes, false);
   }
 
@@ -514,12 +599,13 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     const t = v.dir + v.half * side, dd = v.near + d;
     lay(v.pos[0] + dd * Math.cos(t), v.pos[1] + dd * Math.sin(t), len, rad, turn, 1);
   }
-  for (let i = 0; i < 90; i++) {
-    const q = r() * TAU, d = 2.2 + 10 * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
+  for (let i = 0; i < 90 * wide * wide; i++) {
+    const q = r() * TAU, d = 2.2 + 10 * wide * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
     if (Math.abs(z) < 1.2 && x > -3 && x < 6) continue;
     lay(x, z, 0.35 + 1.5 * r() ** 2, 0.008 + 0.02 * r(), r() * TAU, 0.8 + 0.6 * r());
   }
   instanced(trunkG, stone(), trunks, true);
+  if (spires.length) instanced(new THREE.CylinderGeometry(0.05, 1.12, 1, 12, 6), stone(), spires, true);
   if (logs.length) {
     const g = new THREE.CylinderGeometry(0.8, 1.1, 1, 40, 60), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -529,6 +615,31 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     }
     g.computeVertexNormals();
     instanced(g, stone(), logs, true);
+  }
+
+  // ---- 火山：遠くの空に、かすんで見える ----
+  if (plain?.volcano) {
+    const ss01 = (s) => step(0.08, 0.3, s), [vx, vz, H, R] = plain.volcano, N = 40, SEG = 160, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) for (let k = 0; k < SEG; k++) {
+      const s = i / N, q = (k / SEG) * TAU, crater = 0.075;
+      const ridge = 1 + 0.1 * Math.sin(q * 5 + 1.3) * s + 0.07 * Math.sin(q * 11 + 4 * s) * s + 0.3 * value(q * 6 + 30, s * 5) * s;
+      const y = s < crater ? 0.92 + 0.5 * (s - crater) * -0.6 : Math.pow(Math.max(0, 1 - (s - crater) / (1 - crater)), 2.1) * (1 + 0.05 * value(Math.cos(q) * 5 + 9, s * 9) * ss01(s));
+      pos.push(R * s * ridge * Math.cos(q), H * y, R * s * ridge * Math.sin(q));
+      if (i < N) {
+        const a = i * SEG + k, b = i * SEG + ((k + 1) % SEG);
+        idx.push(a, b, a + SEG, b, b + SEG, a + SEG);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const nr = g.attributes.normal;
+    for (let i = 0; i < nr.count; i++) if (nr.getY(i) < 0) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: volcanoFrag, side: THREE.DoubleSide, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uTop: { value: new THREE.Vector4(vx, vz, H, R) } } }));
+    mesh.position.set(vx, -2, vz);
+    mesh.frustumCulled = false;
+    group.add(mesh);
   }
 
   // ---- 石 ----
@@ -543,13 +654,13 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     return g;
   };
   const rocks = [], pebbles = [];
-  for (let i = 0; i < 34; i++) {
-    const q = r() * TAU, d = 3.5 + 13 * r(), x = d * Math.cos(q), z = d * Math.sin(q), k = 0.06 + 0.32 * r() ** 2.6;
+  for (let i = 0; i < 34 * wide * wide; i++) {
+    const q = r() * TAU, d = 3.5 + 13 * wide * r(), x = d * Math.cos(q), z = d * Math.sin(q), k = 0.06 + 0.32 * r() ** 2.6;
     if (blocked(x, z, -0.6)) continue;
-    rocks.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 0.5, r() * TAU, r() * 0.5], s: [k * (1 + 0.7 * r()), k * (0.55 + 0.3 * r()), k * (0.9 + 0.5 * r())], c: [0.17, 0.158, 0.138, 1.1] });
+    rocks.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 0.5, r() * TAU, r() * 0.5], s: [k * (1 + 0.7 * r()), k * (0.55 + 0.3 * r()), k * (0.9 + 0.5 * r())].map((v) => (plain ? 0.6 * v : v)), c: plain ? [0.1, 0.09, 0.075, 1.1] : [0.17, 0.158, 0.138, 1.1] });
   }
-  for (let i = 0; i < 2600; i++) {
-    const q = r() * TAU, d = 0.5 + 14 * r() ** 0.75, x = 1 + d * Math.cos(q), z = d * Math.sin(q), k = 0.007 + 0.026 * r() ** 3, w = 0.55 + 0.6 * r();
+  for (let i = 0; i < 2600 * wide; i++) {
+    const q = r() * TAU, d = 0.5 + 14 * wide * r() ** 0.75, x = 1 + d * Math.cos(q), z = d * Math.sin(q), k = 0.007 + 0.026 * r() ** 3, w = 0.55 + 0.6 * r();
     pebbles.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 3, r() * TAU, r()], s: [k * (1 + r()), k * 0.7, k], c: [0.16 * w, 0.135 * w, 0.108 * w, 3] });
   }
   instanced(rockShape(5), stone(), rocks, true);
@@ -557,8 +668,8 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
 
   // ---- 落ち葉と小枝：地面にぴったりでなく、少し浮いて重なる ----
   const litter = [[], [], [], []];
-  for (let i = 0; i < 30000; i++) {
-    const q = r() * TAU, d = 15 * r() ** 0.66, x = 1 + d * Math.cos(q), z = 0.5 + d * Math.sin(q);
+  for (let i = 0; i < 30000 * wide; i++) {
+    const q = r() * TAU, d = 15 * wide * r() ** 0.66, x = 1 + d * Math.cos(q), z = 0.5 + d * Math.sin(q);
     const clump = 0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 2.1)) * Math.sin(z * 1.4 + 0.6 * x);
     if (r() > 0.2 + 0.8 * clump) continue;
     const t = r(), k = t < 0.28 ? 0 : t < 0.5 ? 1 : t < 0.7 ? 2 : 3;

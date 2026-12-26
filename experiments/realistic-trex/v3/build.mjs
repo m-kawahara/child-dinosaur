@@ -1,16 +1,22 @@
 // リアルなティラノサウルス v3 のモデルを作って out/realistic-trex-v3/model.{bin,json} に書き出す。
-// 使い方: node experiments/realistic-trex/v3/build.mjs [粗さ] [細かくする範囲]   粗さは 1 が本番、2〜3 なら速くて粗い（形を見る用）
+// 使い方: node experiments/realistic-trex/v3/build.mjs [粗さ] [細かくする範囲] [--dino=triceratops]
+// 粗さは 1 が本番、2〜3 なら速くて粗い（形を見る用）。--dino をつけると、その恐竜を <名前>.{bin,json} に書き出す
 import { mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
-import { BONES, EYES, GAPE, REGIONS, sdf, TEETH } from "./sculpt.mjs";
+
+const dino = process.argv.find((a) => a.startsWith("--dino="))?.slice(7);
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const sculpt = dino ? `./${dino}.mjs` : "./sculpt.mjs";
+const NAME = dino ?? "model";
+const { BONES, extras, EYES, GAPE, REGIONS, sdf, TEETH } = await import(sculpt);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "..", "..", "..", "out", "realistic-trex-v3");
-const coarse = Number(process.argv[2] ?? 1);
-const only = process.argv[3]?.split(","); // ここに書いた範囲だけ細かく、ほかは粗く作る（例: 1 head）
+const coarse = Number(args[0] ?? 1);
+const only = args[1]?.split(","); // ここに書いた範囲だけ細かく、ほかは粗く作る（例: 1 head）
 const B = 14;
 const started = Date.now();
 const log = (m) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)}s  ${m}`);
@@ -38,7 +44,7 @@ const threads = Math.max(2, availableParallelism() - 2);
 await Promise.all(
   Array.from({ length: Math.min(threads, jobs.length) }, () =>
     new Promise((resolve, reject) => {
-      const w = new Worker(new URL("./mesh-worker.mjs", import.meta.url));
+      const w = new Worker(new URL("./mesh-worker.mjs", import.meta.url), { workerData: { sculpt } });
       const next = () => {
         const job = jobs.pop();
         if (job) w.postMessage(job);
@@ -53,6 +59,7 @@ await Promise.all(
     }),
   ),
 );
+if (extras) parts.push(...extras(parts, coarse)); // つばさの膜や毛など、形（距離関数）では作れないうすいもの
 const vertexCount = parts.reduce((s, p) => s + p.position.length / 3, 0);
 const indexCount = parts.reduce((s, p) => s + p.index.length, 0);
 log(`${vertexCount} vertices, ${indexCount / 3} triangles`);
@@ -83,9 +90,9 @@ for (const p of parts) {
 }
 const names = BONES.map((b) => b[0]);
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "model.bin"), new Uint8Array(bin));
+writeFileSync(join(OUT, `${NAME}.bin`), new Uint8Array(bin));
 writeFileSync(
-  join(OUT, "model.json"),
+  join(OUT, `${NAME}.json`),
   JSON.stringify({ vertexCount, indexCount, offsets, gape: GAPE, bones: BONES.map(([name, parent, head, tail]) => ({ name, parent: parent ? names.indexOf(parent) : -1, head, tail })), teeth: TEETH, eyes: EYES }),
 );
-log(`wrote model.bin (${(size / 1e6).toFixed(1)} MB)`);
+log(`wrote ${NAME}.bin (${(size / 1e6).toFixed(1)} MB)`);

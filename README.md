@@ -20,7 +20,7 @@ npm run thumbnail:2 # out/thumb2.png
 
 ## 3D の恐竜
 
-恐竜はオープニング・本編・エンディング・サムネイルとも 3D で描きます（本編は `src/scenes/Dino3DScene.tsx`、オープニングとエンディングの並び方は `src/scenes/lineup.ts`）。`src/dinos/` の SVG の恐竜は、3D のない種類のときだけ使います。
+恐竜はオープニング・本編・エンディング・サムネイルとも 3D で描きます（だい1わは、下の「リアルな場面の映像」があれば、そちらを使います。本編は `src/scenes/Dino3DScene.tsx`、オープニングとエンディングの並び方は `src/scenes/lineup.ts`）。`src/dinos/` の SVG の恐竜は、3D のない種類のときだけ使います。
 
 最初に一度 `npm run dinos` を実行してください。`public/models/` に恐竜ごとの `.bin` と `.json` ができます（1ぴき10秒ほど）。1ぴきだけ作り直すときは `npm run dinos -- triceratops` のように名前をつけます。作り直せるので git には入れていません。
 
@@ -76,6 +76,41 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 - 声は、ほかのナレーションといっしょに `npm run voice` でできる（ファイルは `<恐竜の id>-real.wav`）。声が長くても映像はのびないので、短い文にする（ティラノサウルスの映像は、4.2秒でほえる）
 - 窓がひらく速さは `src/data/timeline.ts` の `REAL_WIPE`、ひらくまでの間は `REAL_GAP`、声が始まるまでの間は `REAL_VOICE_DELAY`、窓と文字の場所は `src/scenes/RealCut.tsx`、音の大きさは `src/audio.ts` の `REAL_VOLUME`
 
+## リアルな場面の映像
+
+だい1わは、オープニング・5ひきの場面・エンディング・サムネイルを、リアルな映像と絵にできます。場面のはじめから終わりまでを1本の映像にして、その上に題名・名前・ふきだし・声・効果音を重ねます。映像や絵のファイルがない所は、前と同じかわいい絵になります。
+
+- 映像は `public/film/episode1/<恐竜>.mp4`（1920x1080、30fps、足音と森の音つき）。`src/data/<回>.ts` の恐竜と `opening`・`ending` の `film` に場所を書く
+- サムネイルの絵は `public/film/episode1/thumbnail.jpg`（1920x1080）。場所は `src/data/<回>.ts` の `thumbnail`。題名などの文字は `src/Thumbnail.tsx` が重ねる
+- 場面の時間（出てくる・見せ場・去る長さ）は `src/data/timeline.ts` の `FILMS`。オープニングでみんなが止まる時刻は `PARADE_ARRIVE`、エンディングで1ぴきずつ鳴く間は `ENDING_ACTION_GAP`。ナレーションの長さで変わるので、**先に `npm run voice` と `npm run cries` をしてから描く**。声を作り直して長さが変わったら、映像も描き直す
+- 場面ごとの流れとカメラは `experiments/realistic-trex/v3/films.js`、恐竜ごとの動きは `clips.js`（ティラノサウルスは `clip.js` の歩き方とほえ方を、時間だけ変えて使う）、歩き方は `motion.js`。5ひきがそろう映像（オープニング・エンディング・サムネイル）の並び方・カメラは `group.js`
+- ティラノサウルスのほえる声は、映像の音に入っている（なき声を低くひびくようにしたもの）。ほかの恐竜のなき声は、`src/scenes/FilmScene.tsx` が重ねる
+- リアルな場面の映像がある恐竜では、上の「ほんもの」の映像は、はさまない
+- 名前は、恐竜の頭にかからないように左下に出す（`src/components/Telop.tsx` の `corner`）。ふきだしの場所は `src/scenes/FilmScene.tsx` の `BUBBLES`
+
+### 全部作る
+
+GPU のある PC で、`npm run voice` のあとに実行します。Chrome か Edge の窓が開いて、1コマずつ描いていきます。
+
+```sh
+npm run film -- --sample   # 場面ごとに 4 コマだけ描いて、全部でかかる時間を見積もる
+npm run film               # 全部描いて、音と文字を重ね、書き出す
+```
+
+- できるもの：`out/episode1-realistic.mp4`（動画）と `out/episode1-realistic-thumb.png`（サムネイル）。`npm run render` の `out/episode1.mp4` は上書きしない
+- 何時間もかかる。とちゅうで止めても、もう一度 `npm run film` とすると、続きから始まる。描いているあいだは PC が自分から眠らないようにするが、ノート PC のふたは閉じない
+- 一部だけ描き直す：`npm run film -- --parts=trex,ending`（書き出しは `npm run render`）。声の長さが変わった場面は、自分で気づいて描き直す。`experiments/` のプログラムを直したときは `--fresh` をつける
+- ほかの指定（大きさ・重ねる回数など）は `scripts/draw-film.mjs` のはじめに書いてある
+
+### 1つずつ手で作る
+
+トリケラトプスの場面の例です。ほかの場面は、名前を `trex`・`brachiosaurus`・`stegosaurus`・`pteranodon`・`opening`・`ending`・`thumbnail` に変えます。
+
+1. 体を作る：`node experiments/realistic-trex/v3/build.mjs --dino=triceratops`（ティラノサウルスだけは `--dino` を書かない。`opening`・`ending`・`thumbnail` には、5ひき全部の体がいる）
+2. サーバーを動かす：`node experiments/realistic-trex/serve.mjs`
+3. ブラウザで開いて、コマを描く：`http://localhost:5178/v3.html?dino=triceratops&film=episode1&scene=forest&clip=1&spp=30&w=1920&h=1080`（`from=` と `to=` で、一部だけ描き直せる）
+4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`（`thumbnail` は、絵を `public/film/episode1/thumbnail.jpg` に入れるだけ。文字は `npm run thumbnail` で重ねる）
+
 ## ナレーション（VOICEVOX）
 
 1. [VOICEVOX](https://voicevox.hiroshiba.jp/) を入れて起動する
@@ -89,7 +124,7 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 
 ナレーションの文章を変えたら、もう一度 `npm run voice`（だい2わ は `npm run voice:2`）を実行してください。シーンの時間を確かめるときは `node scripts/print-timeline.mjs episode2`。
 
-`public/voice/`・`public/cries/`・`public/real/`・`public/bgm/`・`public/se/` は git に入れていません。音声・なき声・「ほんもの」の映像は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
+`public/voice/`・`public/cries/`・`public/real/`・`public/film/`・`public/bgm/`・`public/se/` は git に入れていません。音声・なき声・「ほんもの」の映像は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
 
 ## BGM・効果音
 

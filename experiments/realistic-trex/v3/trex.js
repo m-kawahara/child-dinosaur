@@ -1,19 +1,9 @@
-// できあがったモデル（model.bin / model.json）を読んで、骨・歯・目をつける。
+// できあがったモデル（model.bin / model.json。ほかの恐竜は <名前>.bin / <名前>.json）を読んで、骨・歯・目をつける。
 import * as THREE from "three";
 import { eyeFrag, plainVert, skinFrag, skinVert, toothFrag } from "./shaders.js";
 
-export async function loadTrex(engine, tex, base) {
-  const [meta, buf] = await Promise.all([fetch(`${base}model.json`).then((r) => r.json()), fetch(`${base}model.bin`).then((r) => r.arrayBuffer())]);
-  const n = meta.vertexCount, o = meta.offsets;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(buf, o.position, n * 3), 3));
-  g.setAttribute("normal", new THREE.BufferAttribute(new Int16Array(buf, o.normal, n * 4), 4, true));
-  g.setAttribute("aColor", new THREE.BufferAttribute(new Uint8Array(buf, o.color, n * 4), 4, true));
-  g.setAttribute("aAux", new THREE.BufferAttribute(new Uint8Array(buf, o.aux, n * 4), 4, true));
-  g.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint8Array(buf, o.skinIndex, n * 4), 4));
-  g.setAttribute("skinWeight", new THREE.BufferAttribute(new Uint8Array(buf, o.skinWeight, n * 4), 4, true));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o.index, meta.indexCount), 1));
-
+/** 骨組み。rest は骨の付け根、tail は先の、もとの場所 */
+export function makeSkeleton(meta) {
   const bones = {}, rest = {}, tail = {};
   const list = meta.bones.map((b) => {
     const bone = new THREE.Bone();
@@ -30,10 +20,32 @@ export async function loadTrex(engine, tex, base) {
     list[b.parent].add(list[i]);
   });
   const restPos = Object.fromEntries(meta.bones.map((b, i) => [b.name, list[i].position.clone()]));
+  return { bones, rest, tail, list, restPos };
+}
+
+export async function loadTrex(engine, tex, base, name = "model") {
+  const [meta, buf] = await Promise.all([fetch(`${base}${name}.json`).then((r) => r.json()), fetch(`${base}${name}.bin`).then((r) => r.arrayBuffer())]);
+  const n = meta.vertexCount, o = meta.offsets;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(buf, o.position, n * 3), 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Int16Array(buf, o.normal, n * 4), 4, true));
+  g.setAttribute("aColor", new THREE.BufferAttribute(new Uint8Array(buf, o.color, n * 4), 4, true));
+  g.setAttribute("aAux", new THREE.BufferAttribute(new Uint8Array(buf, o.aux, n * 4), 4, true));
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint8Array(buf, o.skinIndex, n * 4), 4));
+  g.setAttribute("skinWeight", new THREE.BufferAttribute(new Uint8Array(buf, o.skinWeight, n * 4), 4, true));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o.index, meta.indexCount), 1));
+  // 法線の4つ目の数は、膜のうすさ（つばさのある恐竜だけ）
+  const w = g.attributes.normal.array, thin = Float32Array.from({ length: n }, (_, i) => w[i * 4 + 3] / 32767);
+  const defines = thin.some((t) => t > 0) ? { THIN: 1 } : {};
+  if (defines.THIN) g.setAttribute("aThin", new THREE.BufferAttribute(thin, 1));
+
+  const { bones, rest, tail, list, restPos } = makeSkeleton(meta);
 
   const group = new THREE.Group();
   const uniforms = { ...engine.u, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uNoise: { value: tex.noise }, uRelief: { value: new THREE.Vector4(0.42, 0.5, 0.5, 0) } };
-  const body = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: skinVert, fragmentShader: skinFrag, uniforms }));
+  // 深いしわで裏返った小さな三角形が、穴に見えないように、ティラノ以外は両面を描く
+  const side = name === "model" ? THREE.FrontSide : THREE.DoubleSide;
+  const body = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: skinVert, fragmentShader: skinFrag, uniforms, side, defines }));
   body.add(list[meta.bones.findIndex((b) => b.parent < 0)]);
   body.updateMatrixWorld(true);
   body.bind(new THREE.Skeleton(list));
@@ -44,7 +56,9 @@ export async function loadTrex(engine, tex, base) {
   // 歯：骨ごとに1つのメッシュにまとめる
   const toothMat = new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: toothFrag, uniforms: engine.u, side: THREE.DoubleSide });
   for (const bone of ["head", "jaw"]) {
-    const mesh = new THREE.Mesh(teethGeometry(meta.teeth.filter((t) => t.bone === bone)), toothMat);
+    const teeth = meta.teeth.filter((t) => t.bone === bone);
+    if (!teeth.length) continue;
+    const mesh = new THREE.Mesh(teethGeometry(teeth), toothMat);
     mesh.position.set(...rest[bone].map((x) => -x));
     bones[bone].add(mesh);
     engine.caster(mesh);
