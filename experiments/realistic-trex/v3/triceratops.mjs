@@ -2,7 +2,8 @@
 // 全長およそ 8 m、腰の高さ 2.9 m、頭骨はえりかざりまで 2.3 m。
 // 座標: x が前（頭の向き）、y が上、z が右。地面が y=0。単位はメートル。
 import { boxDist, clamp, mix, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
-import { chainWeights, crease, curve, flatCone, jointBlend, makeEye, sdCurve } from "./parts.mjs";
+import { crease, curve, flatCone, makeEye, sdCurve } from "./parts.mjs";
+import { digits, headFrame, lerp3, mul3, quadBones, quadSkin, sdHoofList, sdPaw, spineChain } from "./quad.mjs";
 import { bodyLoft, fbm3, noise3, outlineLoft, sdMuscle, worley3 } from "./shape-lib.mjs";
 
 // ============================================================
@@ -54,29 +55,11 @@ function sdBody(px, py, pz, az) {
 // ============================================================
 // 頭。u が後ろ→くちばしの先、v が上（v = 0 が上のくちびるの線）
 // ============================================================
-// 頭の座標は、大きさ k で割ってある（k を変えると、頭だけ大きく・小さくなる）
-const HEAD = { o: [2.92, 2.13], tilt: -0.42, k: 1.12 };
-const HC = Math.cos(HEAD.tilt), HS = Math.sin(HEAD.tilt);
-/** 体の座標 → 頭の座標 [u, v, z, |z|] */
-export const toHead = (px, py, pz = 0) => {
-  const x = (px - HEAD.o[0]) / HEAD.k, y = (py - HEAD.o[1]) / HEAD.k;
-  return [x * HC + y * HS, -x * HS + y * HC, pz / HEAD.k, Math.abs(pz) / HEAD.k];
-};
-export const fromHead = (u, v, z = 0) => [HEAD.o[0] + (u * HC - v * HS) * HEAD.k, HEAD.o[1] + (u * HS + v * HC) * HEAD.k, z * HEAD.k];
-const dirFromHead = ([u, v, z]) => [u * HC - v * HS, u * HS + v * HC, z];
-
-/** 下あごは、口を少し開けた形で作る */
+// k を変えると、頭だけ大きく・小さくなる。下あごは、口を少し開けた形で作る
 const JOINT = [0.12, -0.1];
 export const GAPE = 0.15;
-const GC = Math.cos(GAPE), GS = Math.sin(GAPE);
-const toJaw = (u, v) => {
-  const x = u - JOINT[0], y = v - JOINT[1];
-  return [JOINT[0] + x * GC - y * GS, JOINT[1] + x * GS + y * GC];
-};
-const fromJaw = (u, v, z = 0) => {
-  const x = u - JOINT[0], y = v - JOINT[1];
-  return fromHead(JOINT[0] + x * GC + y * GS, JOINT[1] - x * GS + y * GC, z);
-};
+const HEAD = { o: [2.92, 2.13], tilt: -0.42, k: 1.12, joint: JOINT, gape: GAPE };
+const { toHead, fromHead, dirFromHead, toJaw, fromJaw, toMiddle } = headFrame(HEAD);
 
 // 上の頭。点は [0 てっぺん, 1 上のかど, 2 横の上, 3 横の中, 4 ほお, 5 くちびるの外, 6 くちびるのふち, 7 内側, 8 口の天井]
 // 前のはしはくちばし（下へかぎ形に曲がる）
@@ -221,8 +204,7 @@ function sdHeadLocal(u, v, pz, az) {
   }
   // 口の角より後ろは、ほおの皮でつながっている
   let d = smin(up, lo, mix(0.12, 0.008, smoothstep(0.62, 0.86, u)));
-  const x = u - JOINT[0], y = v - JOINT[1], c = Math.cos(GAPE / 2), s = Math.sin(GAPE / 2);
-  const mu = JOINT[0] + x * c - y * s, mv = JOINT[1] + x * s + y * c;
+  const [mu, mv] = toMiddle(u, v);
   d = smin(d, sdEllipsoid(mu, mv, az, [0.5, -0.03, 0.235], [0.27, 0.13, 0.055]), 0.07);
 
   // ---- えりかざり ----
@@ -252,34 +234,10 @@ const sdHead = (px, py, pz) => {
 const HIP = [0.0, 2.1, 0.5], KNEE = [0.42, 1.25, 0.63], ANKLE = [-0.02, 0.5, 0.57], BALL = [0.17, 0.17, 0.56];
 const SHOULDER = [2.12, 1.72, 0.6], ELBOW = [1.8, 1.16, 0.78], WRIST = [1.98, 0.43, 0.67], PALM = [2.08, 0.16, 0.67];
 
-/** 指：[向き, 付け根から先までの長さ, 太さ, ひづめがあるか] */
-const digits = (c, list) => list.map(([ang, len, r, hoof]) => {
-  const dir = [Math.cos(ang), 0, Math.sin(ang)];
-  const a = [c[0] + 0.05 * dir[0], 0.12, c[2] + 0.07 * dir[2]], b = [c[0] + len * dir[0], 0.072, c[2] + len * dir[2]];
-  return { ang, dir, a, b, r, hoof };
-});
 const HIND = digits(BALL, [[0.08, 0.27, 0.085, 1], [-0.52, 0.25, 0.08, 1], [0.66, 0.245, 0.078, 1], [1.28, 0.2, 0.066, 1]]);
 const FORE = digits(PALM, [[0.12, 0.21, 0.07, 1], [-0.55, 0.2, 0.068, 1], [0.8, 0.195, 0.066, 1], [1.5, 0.165, 0.05, 0], [-1.3, 0.13, 0.05, 0]]);
 
-const sdPaw = (px, py, az, c, list, pad) => {
-  let d = sdEllipsoid(px, py, az, [c[0] - 0.05, 0.09, c[2]], [pad, 0.11, pad * 0.9]);
-  for (const { a, b, r } of list) {
-    d = smin(d, sdRoundCone(px, py, az, a, b, r * 1.12, r), 0.045);
-    d = smin(d, sdEllipsoid(px, py, az, [b[0], 0.05, b[2]], [r * 1.05, 0.05, r * 1.05]), 0.03);
-  }
-  return d;
-};
-/** ひづめ：指の先を前からつつむ、まるい板 */
-const sdHooves = (px, py, az) => {
-  if (py > 0.25) return 9;
-  let d = 9;
-  for (const { dir, b, r, hoof } of px > 1.2 ? FORE : HIND) {
-    if (!hoof) continue;
-    const x = px - b[0], z = az - b[2], f = x * dir[0] + z * dir[2], s = -x * dir[2] + z * dir[0];
-    d = Math.min(d, smax(sdEllipsoid(f, py, s, [r * 0.42, 0.034, 0], [r * 0.98, r * 1.05, r * 1.02]), -(f - r * 0.18 + 0.35 * (py - 0.05)), 0.012));
-  }
-  return d;
-};
+const sdHooves = (px, py, az) => (py > 0.25 ? 9 : sdHoofList(px, py, az, px > 1.2 ? FORE : HIND));
 
 const BOX_HIND = [-0.95, -0.02, 0.0, 0.95, 2.75, 1.05];
 function sdHind(px, py, az) {
@@ -450,8 +408,6 @@ export function sdf(px, py, pz) {
 // ============================================================
 // 色（sRGB 0〜1）と、材質の値
 // ============================================================
-const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
-const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const PAL = {
   back: [0.235, 0.165, 0.112],
   flank: [0.43, 0.305, 0.195],
@@ -611,63 +567,24 @@ const TAILS = [
   ["tail5", [-2.6, 1.51]],
   ["tail6", [-3.05, 1.41]],
 ];
-const TOE_TIP = [0.45, 0.06, 0.58], FINGER_TIP = [2.3, 0.06, 0.69];
-const limb = (names, root, pts, sgn, tag) => names.map((n, i) => [`${n}.${tag}`, i ? `${names[i - 1]}.${tag}` : root, [pts[i][0], pts[i][1], sgn * pts[i][2]], [pts[i + 1][0], pts[i + 1][1], sgn * pts[i + 1][2]]]);
-const LEG = [HIP, KNEE, ANKLE, BALL, TOE_TIP], ARM = [SHOULDER, ELBOW, WRIST, PALM, FINGER_TIP];
-/** [名前, 親, 始まり, 終わり] */
-export const BONES = [
-  ...SPINE.map(([n, p], i) => [n, i ? SPINE[i - 1][0] : null, [...p, 0], i < SPINE.length - 1 ? [...SPINE[i + 1][1], 0] : fromHead(1.42, 0)]),
-  ["jaw", "head", fromHead(...JOINT), fromJaw(1.34, -0.1)],
-  ...TAILS.map(([n, p], i) => [n, i ? TAILS[i - 1][0] : "hips", [...p, 0], i < TAILS.length - 1 ? [...TAILS[i + 1][1], 0] : [-3.6, 1.31, 0]]),
-  ...[[1, "R"], [-1, "L"]].flatMap(([sgn, tag]) => [
-    ...limb(["thigh", "shin", "foot", "toe"], "hips", LEG, sgn, tag),
-    ...limb(["upperArm", "forearm", "hand", "finger"], "spine2", ARM, sgn, tag),
-  ]),
-];
-const CHAIN = [...TAILS].reverse().concat(SPINE).map(([n, [x, y]]) => {
-  BODY.query(x, y, 0);
-  return { n, s: BODY.s };
-});
+const LEG = [HIP, KNEE, ANKLE, BALL, [0.45, 0.06, 0.58]], ARM = [SHOULDER, ELBOW, WRIST, PALM, [2.3, 0.06, 0.69]];
+export const BONES = quadBones({ spine: SPINE, tails: TAILS, leg: LEG, arm: ARM, headTip: fromHead(1.42, 0), jaw: fromHead(...JOINT), jawTip: fromJaw(1.34, -0.1), tailTip: [-3.6, 1.31, 0] });
 
 /** 頂点の重み。Map(骨の名前 → 重み) */
-export function skin(px, py, pz) {
-  const az = Math.abs(pz), tag = pz >= 0 ? "R" : "L", p = [px, py, az];
-  const out = new Map();
-  const add = (n, w) => w > 1e-4 && out.set(n, (out.get(n) ?? 0) + w);
-  const dBody = sdBody(px, py, pz, az), dHead = sdHead(px, py, pz), hoof = sdHooves(px, py, az);
-  const dHind = Math.min(sdHind(px, py, az), px < 1.2 ? hoof : 9), dFore = Math.min(sdFore(px, py, az), px > 1.2 ? hoof : 9);
-  const share = (d, o, k) => 1 / (1 + Math.exp(clamp((d - o) / k, -40, 40)));
-  const [u, v, , ha] = toHead(px, py, pz);
-  const head = share(dHead, dBody, 0.035) * smoothstep(0.12, 0.05, dHead) * (dBody > 0.1 ? 1 : smoothstep(-0.35, 0.05, u));
-  // 遠くの部品までの距離は箱までの粗い値なので、すぐ近くの部品だけを数える
-  const fore = (1 - head) * share(dFore, dBody, 0.05) * smoothstep(0.14, 0.05, dFore), hind = (1 - head) * (1 - fore) * share(dHind, dBody, 0.05) * smoothstep(0.14, 0.05, dHind);
-  const body = Math.max(0, 1 - head - fore - hind);
-
-  const leg = (w, names, [A, B, C, D], root, widths) => {
-    const k1 = jointBlend(p, B, A, C, widths[0]), k2 = jointBlend(p, C, B, D, widths[1]);
-    const k3 = smoothstep(-0.08, 0.1, px - D[0] - 0.35 * (py - D[1]));
-    add(`${names[3]}.${tag}`, w * k1 * k2 * k3);
-    add(`${names[2]}.${tag}`, w * k1 * k2 * (1 - k3));
-    add(`${names[1]}.${tag}`, w * k1 * (1 - k2));
-    add(`${names[0]}.${tag}`, w * (1 - k1) * root);
-    return w * (1 - k1) * (1 - root);
-  };
-  if (hind > 0) add("hips", leg(hind, ["thigh", "shin", "foot", "toe"], LEG, smoothstep(-0.5, 0.42, (px - HIP[0]) * 0.44 + (HIP[1] - py) * 0.9), [0.22, 0.13]));
-  let trunk = body;
-  if (fore > 0) trunk += leg(fore, ["upperArm", "forearm", "hand", "finger"], ARM, smoothstep(-0.38, 0.3, (SHOULDER[0] - px) * 0.3 + (SHOULDER[1] - py) * 0.95), [0.17, 0.11]);
-  if (head > 0) {
-    const [ju, jv] = toJaw(u, v);
-    const ang = Math.atan2(v - JOINT[1], Math.max(u - JOINT[0], 0.02)) + GAPE / 2;
-    const jaw = ju > -0.05 && jv > -0.5 && u < 1.45 && ha < 0.4 ? smoothstep(0.07, -0.07, ang) * smoothstep(0.05, 0.3, ju) : 0;
-    add("jaw", head * jaw);
-    add("head", head * (1 - jaw));
-  }
-  if (trunk > 0) {
-    BODY.query(px, py, pz);
-    for (const [n, w] of chainWeights(CHAIN, BODY.s)) add(n, trunk * w);
-  }
-  return out;
-}
+export const skin = quadSkin({
+  body: BODY, chain: spineChain(BODY, SPINE, TAILS), toHead,
+  dist: (px, py, pz, az) => {
+    const hoof = sdHooves(px, py, az);
+    return { body: sdBody(px, py, pz, az), head: sdHead(px, py, pz), hind: Math.min(sdHind(px, py, az), px < 1.2 ? hoof : 9), fore: Math.min(sdFore(px, py, az), px > 1.2 ? hoof : 9) };
+  },
+  headGate: (u) => smoothstep(-0.35, 0.05, u),
+  jawOf: (u, v, ha) => {
+    const [ju, jv] = toJaw(u, v), ang = Math.atan2(v - JOINT[1], Math.max(u - JOINT[0], 0.02)) + GAPE / 2;
+    return ju > -0.05 && jv > -0.5 && u < 1.45 && ha < 0.4 ? smoothstep(0.07, -0.07, ang) * smoothstep(0.05, 0.3, ju) : 0;
+  },
+  hind: { joints: LEG, widths: [0.22, 0.13], root: [-0.5, 0.42], dir: [0.44, 0.9] },
+  fore: { joints: ARM, widths: [0.17, 0.11], root: [-0.38, 0.3], dir: [-0.3, 0.95] },
+});
 
 /** 歯は、ほおの皮に隠れて外からは見えない */
 export const TEETH = [];

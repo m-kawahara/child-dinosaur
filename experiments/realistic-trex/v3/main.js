@@ -75,6 +75,16 @@ const DINO_VIEWS = {
     eye: { pos: [5.6, 2.35, 3.4], target: [3.55, 2.1, 0.25], fov: 15 },
     foot: { pos: [4.2, 0.9, 4.2], target: [1.2, 0.5, 0.5], fov: 28 },
   },
+  stegosaurus: {
+    side: { pos: [-0.2, 1.7, 26], target: [-0.2, 1.7, 0], fov: 11 },
+    front34: { pos: [11, 1.9, 9.5], target: [0.2, 1.65, 0], fov: 20 },
+    front: { pos: [19, 1.9, 0.01], target: [0, 1.7, 0], fov: 12 },
+    rear34: { pos: [-11, 3.0, 11], target: [-0.6, 1.7, 0], fov: 20 },
+    top: { pos: [-0.2, 26, 0.02], target: [-0.2, 0, 0], fov: 11 },
+    head: { pos: [3.35, 1.3, 5], target: [3.25, 1.12, 0], fov: 14 },
+    head34: { pos: [6.2, 1.5, 2.9], target: [3.2, 1.12, 0], fov: 14 },
+    foot: { pos: [3.8, 0.9, 4.2], target: [0.8, 0.5, 0.4], fov: 24 },
+  },
 };
 /** 森の中でとる写真。aperture はレンズの半径、focus はピントの距離（書かなければ target まで） */
 const SHOTS = {
@@ -85,6 +95,10 @@ const DINO_SHOTS = {
   triceratops: {
     hero: { pos: [10.6, 1.35, 8.6], target: [0.95, 1.72, 0], fov: 25.5, focus: 10.6, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
     portrait: { pos: [9.4, 1.95, 8.4], target: [3.4, 2.2, 0.1], fov: 14.5, focus: 9.75, aperture: 0.055 },
+  },
+  stegosaurus: {
+    hero: { pos: [9.6, 1.3, 10.4], target: [0.05, 1.66, 0], fov: 22.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+    portrait: { pos: [7.4, 1.35, 6.6], target: [2.75, 1.35, 0.1], fov: 15, focus: 7.7, aperture: 0.05 },
   },
 };
 /** 森を作るための、カメラの向きと写る幅 */
