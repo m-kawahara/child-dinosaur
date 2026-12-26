@@ -85,6 +85,16 @@ const DINO_VIEWS = {
     head34: { pos: [6.2, 1.5, 2.9], target: [3.2, 1.12, 0], fov: 14 },
     foot: { pos: [3.8, 0.9, 4.2], target: [0.8, 0.5, 0.4], fov: 24 },
   },
+  brachiosaurus: {
+    side: { pos: [0, 5.9, 72], target: [0, 5.9, 0], fov: 11.5 },
+    front34: { pos: [30, 4, 27], target: [0.4, 5.6, 0], fov: 20 },
+    front: { pos: [52, 5, 0.01], target: [0, 5.9, 0], fov: 14 },
+    rear34: { pos: [-29, 7, 29], target: [-0.6, 5.4, 0], fov: 20 },
+    top: { pos: [0, 80, 0.02], target: [0, 0, 0], fov: 12 },
+    head: { pos: [7.8, 11.2, 9], target: [7.7, 11.15, 0], fov: 14 },
+    head34: { pos: [13.6, 11.6, 5.6], target: [7.8, 11.1, 0], fov: 13 },
+    foot: { pos: [9, 1.8, 9.5], target: [1.6, 1.1, 0.8], fov: 23 },
+  },
 };
 /** 森の中でとる写真。aperture はレンズの半径、focus はピントの距離（書かなければ target まで） */
 const SHOTS = {
@@ -100,8 +110,16 @@ const DINO_SHOTS = {
     hero: { pos: [9.6, 1.3, 10.4], target: [0.05, 1.66, 0], fov: 22.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
     portrait: { pos: [7.4, 1.35, 6.6], target: [2.75, 1.35, 0.1], fov: 15, focus: 7.7, aperture: 0.05 },
   },
+  brachiosaurus: {
+    hero: { pos: [21.5, 1.7, 20.5], target: [0.9, 6.35, 0], fov: 32, focus: 28.5, aperture: 0.07, gap: 0.3, front: [[-0.95, 8.0, 1.2], [-0.7, 10.0, 1.0], [0.92, 9.0, 1.3], [1.05, 7.0, 1.1]], logs: [[-0.55, 3.0, 9, 0.42, 0.4]] },
+    portrait: { pos: [16.8, 10.6, 9.2], target: [7.75, 10.95, 0.35], fov: 10.5, focus: 12.3, aperture: 0.06 },
+  },
 };
 /** 森を作るための、カメラの向きと写る幅 */
+/** 大きな恐竜のために、空き地と、影を細かく計算する範囲を広げる */
+const DINO_ROOM = {
+  brachiosaurus: { wide: 1.8, open: [13, 25], focus: { center: V(-0.6, 5.6, 0), radius: 13.6, depth: 60 } },
+};
 const shotView = ({ pos, target, fov, front, logs, gap }) => {
   const dx = target[0] - pos[0], dz = target[2] - pos[2];
   return { pos: [pos[0], pos[2]], dir: Math.atan2(dz, dx), half: Math.atan(Math.tan((fov / 2) * deg) * (16 / 9)) + 0.03, near: Math.hypot(pos[0], pos[2]) + 2, front, logs, gap };
@@ -249,6 +267,8 @@ async function main() {
   engine.u.uFog.value.set(...light.fog, 0.5);
   engine.u.uGobo.value = tex.noise;
   engine.u.uGap.value = num("gap", 0.46);
+  const room = DINO_ROOM[dino] ?? {};
+  if (room.open) engine.u.uOpen.value.set(...room.open);
   engine.u.uGoboShift.value.set(...(q.get("shift") ?? "8,0").split(",").map(Number));
   engine.u.uCanopy.value.set(...(light.canopy ?? [0, 0]));
   if (forest) {
@@ -259,7 +279,7 @@ async function main() {
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
-      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex) });
+      buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), wide: room.wide });
     }
   } else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
@@ -288,7 +308,7 @@ async function main() {
     for (const k of ["pos", "target"]) if (q.has(k)) view[k] = q.get(k).split(",").map(Number);
     for (const k of ["fov", "focus", "aperture"]) if (q.has(k)) view[k] = num(k);
     const near = /^(head|mouth|foot|arm|eye|portrait)/.test(names[i]);
-    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
+    engine.focus = near ? { center: V(...view.target), radius: 2.4, depth: 30 } : room.focus ?? { center: V(-1.0, 1.9, 0), radius: 7.6, depth: 40 };
     await engine.render(view, { passes: spp, sunSize: 0.03, onProgress: (a, b) => status(`${names[i]} ${a}/${b}`) });
     engine.output(forest ? FOREST_LOOK() : { exposure: num("exposure", 0.8), vignette: 0, grain: 0, bloom: 0.03 }, [W * (i % cols), H * (rows - 1 - Math.floor(i / cols)), W, H]);
   }

@@ -53,7 +53,7 @@ export class Engine {
       uSunMat: { value: new THREE.Matrix4() }, uEnvMat: { value: new THREE.Matrix4() }, uBias: { value: new THREE.Vector2() },
       uGroundAlbedo: { value: v3(0.2, 0.17, 0.13) }, uSkyIrr: { value: v3() },
       uZenith: { value: v3() }, uHorizon: { value: v3() }, uGlow: { value: v3() },
-      uFog: { value: new THREE.Vector4(0.001, 0.1, 0, 0.5) }, uFogColor: { value: v3() }, uCube: { value: this.cube.texture }, uGobo: { value: null }, uCanopy: { value: new THREE.Vector2() }, uGap: { value: 0.45 }, uGoboShift: { value: new THREE.Vector2() }, uSoft: { value: new THREE.Vector2() },
+      uFog: { value: new THREE.Vector4(0.001, 0.1, 0, 0.5) }, uFogColor: { value: v3() }, uCube: { value: this.cube.texture }, uGobo: { value: null }, uCanopy: { value: new THREE.Vector2() }, uOpen: { value: new THREE.Vector2(7, 15) }, uGap: { value: 0.45 }, uGoboShift: { value: new THREE.Vector2() }, uSoft: { value: new THREE.Vector2() },
       uClay: { value: 0 },
     };
     this.lightCam = new THREE.OrthographicCamera();

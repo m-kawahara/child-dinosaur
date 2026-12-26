@@ -29,13 +29,14 @@ uniform sampler2D uGobo;   // 木もれ日の模様（ただの雑音）
 uniform float uGap;        // 空き地の木もれ日の、すき間の少なさ（大きいほど暗い）
 uniform vec2 uGoboShift;   // 木もれ日の模様をずらす量
 uniform vec2 uCanopy;      // こずえの影の強さ：空き地のまん中, 林の中（0 なら影なし）
+uniform vec2 uOpen;        // 空き地の広さ：ここまで日なた, ここから林の中
 uniform vec2 uSoft;        // 重ねる回数が少ないとき、影の輪郭が線に見えないようにぼかす広さ：空の影（m）, 照り返し（角度）
 /** こずえのすき間からさす光のまだら。林の中は暗く、空き地はほとんど日なた */
 float canopy(vec3 p) {
   if (uCanopy.y <= 0.0) return 1.0;
   vec2 q = p.xz - uSunDir.xz * ((p.y - 16.0) / uSunDir.y) + uGoboShift;
   float n = texture(uGobo, q * 0.021).g * 0.6 + texture(uGobo, q * 0.083 + 0.4).b * 0.4;
-  float k = smoothstep(7.0, 15.0, length(p.xz - vec2(0.6, 0.0)));
+  float k = smoothstep(uOpen.x, uOpen.y, length(p.xz - vec2(0.6, 0.0)));
   float lit = smoothstep(-0.018, 0.018, n - mix(uGap, 0.54, k));
   return 1.0 - mix(uCanopy.x, uCanopy.y, k) * (1.0 - lit);
 }

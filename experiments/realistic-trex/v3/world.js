@@ -181,7 +181,7 @@ const litterTexture = (seed) =>
 /** 林の中は、空の光もとどきにくい */
 const GLOOM = /* glsl */ `
 uniform sampler2D uNoise;
-float gloom(vec3 p) { return mix(1.0, 0.3 + 0.5 * clamp(p.y / 16.0, 0.0, 1.0), smoothstep(8.0, 20.0, length(p.xz))); }
+float gloom(vec3 p) { return mix(1.0, 0.3 + 0.5 * clamp(p.y / 16.0, 0.0, 1.0), smoothstep(8.0, 20.0, length(p.xz) * 7.0 / uOpen.x)); }
 `;
 const leafFrag = /* glsl */ `
 ${COMMON}
@@ -229,11 +229,11 @@ const clods = (x, z, feet) => {
   const a = value(x * 1.7, z * 1.7), b = value(x * 4.3 + 7, z * 4.3), c = value(x * 10.7, z * 10.7 + 3), d = value(x * 23, z * 23);
   return rim + (0.6 + 0.4 * k) * k * (0.075 * a + 0.05 * Math.max(b, -0.15) + 0.026 * Math.max(c, -0.1) + 0.012 * d) - 0.012;
 };
-let FEET = [];
+let FEET = [], WIDE = 1;
 export const groundHeight = (x, z) => {
   const r = Math.hypot((x - 0.4) * 0.8, z);
-  const k = step(0, 1, (r - 1.6) / 5);
-  return bump(x, z) * 0.1 * k + Math.max(0, r - 30) * 0.012 + (r < 26 ? clods(x, z, FEET) : 0);
+  const k = step(0, 1, (r / WIDE - 1.6) / 5);
+  return bump(x, z) * 0.1 * k + Math.max(0, r - 30 * WIDE) * 0.012 + (r < 26 * WIDE ? clods(x, z, FEET) : 0);
 };
 
 const groundFrag = /* glsl */ `
@@ -324,10 +324,12 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
 
 /**
  * views … 写真をとるカメラの一覧。{ pos: [x, z], dir: 向き, half: 写る幅の半分の角度, near: ここより手前には大きなものを置かない距離,
+ *          （wide を大きくすると、大きな恐竜のために空き地を広げる）
  *          trees: 木の数, front: 手前にぼけて写る葉 [左右 -1〜1, 距離, 大きさ], logs: たおれた木 [左右, near からの距離, 長さ, 太さ, 向き] }
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], wide = 1 } = {}) {
   FEET = feet;
+  WIDE = wide;
   const r = rng(seed);
   const group = new THREE.Group();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -351,7 +353,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
   {
     const RINGS = 420, SEG = 720, pos = [], idx = [];
     for (let i = 0; i <= RINGS; i++) {
-      const rad = i < 330 ? 0.02 + 15 * Math.pow(i / 330, 1.25) : 15.02 + 180 * Math.pow((i - 330) / 90, 2.4);
+      const rad = i < 330 ? 0.02 + 15 * wide * Math.pow(i / 330, 1.25) : 15 * wide + 0.02 + 180 * Math.pow((i - 330) / 90, 2.4);
       for (let k = 0; k < SEG; k++) {
         const x = 0.5 + rad * Math.cos((k / SEG) * TAU), z = rad * Math.sin((k / SEG) * TAU);
         pos.push(x, groundHeight(x, z), z);
@@ -386,7 +388,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
   };
   /** カメラと恐竜のあいだ、恐竜の通り道 */
   const blocked = (x, z, room) => {
-    if (Math.abs(z) < 2.2 + room && x > -9 - room && x < 9 + room) return true;
+    if (Math.abs(z) < 2.2 * wide + room && x > -9 * wide - room && x < 9 * wide + room) return true;
     return views.some((v) => {
       const dx = x - v.pos[0], dz = z - v.pos[1], d = Math.hypot(dx, dz);
       let t = Math.atan2(dz, dx) - v.dir;
@@ -413,8 +415,8 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
   };
   const clumpy = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.55 + 2 * Math.sin(z * 0.37)) * Math.cos(z * 0.5 + 1.7);
   // 空き地：小さなシダがまばらに
-  for (let i = 0; i < 520; i++) {
-    const q = r() * TAU, d = 1.8 + 11 * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
+  for (let i = 0; i < 520 * wide * wide; i++) {
+    const q = r() * TAU, d = 1.8 + 11 * wide * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
     if (Math.abs(z) < 1.35 && x > -8 && x < 9) continue;
     if (r() > 0.1 + 0.55 * clumpy(x * 1.7, z * 1.7) ** 2) continue;
     plant(x, z, 0.16 + 0.32 * r() ** 2, 5 + Math.floor(5 * r()), 0.9);
@@ -480,14 +482,14 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     });
     for (let i = 0, n = 0; i < 9000 && n < views.reduce((s, v) => s + (v.trees ?? 64), 0); i++) {
       const { x, z, d } = spot(5, 66, 1.25, 1.1);
-      if (gap(x, z) || blocked(x, z, 2.5) || Math.hypot(x, z) < 9 || spots.some(([sx, sz, sr]) => Math.hypot(sx - x, sz - z) < sr)) continue;
+      if (gap(x, z) || blocked(x, z, 2.5) || Math.hypot(x, z) < 9 * wide || spots.some(([sx, sz, sr]) => Math.hypot(sx - x, sz - z) < sr)) continue;
       spots.push([x, z, 1.7 + 0.025 * d]);
       conifer(x, z, d, r() < 0.35 ? 2.6 + 2.5 * r() : 5 + 6 * r());
       n++;
     }
     for (let i = 0, n = 0; i < 2000 && n < views.reduce((s, v) => s + (v.trees ?? 64) * 0.55, 0); i++) {
       const { x, z } = spot(2, 40, 1.2, 1.3);
-      if (blocked(x, z, 1.8) || Math.hypot(x, z) < 8.5) continue;
+      if (blocked(x, z, 1.8) || Math.hypot(x, z) < 8.5 * wide) continue;
       if (r() < 0.2) treeFern(x, z, 0.8 + 2.6 * r(), 1.4 + 0.9 * r());
       else bushAt(x, z, 0.8 + 1.5 * r(), 0.8 + 1.9 * r());
       n++;
@@ -514,8 +516,8 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     const t = v.dir + v.half * side, dd = v.near + d;
     lay(v.pos[0] + dd * Math.cos(t), v.pos[1] + dd * Math.sin(t), len, rad, turn, 1);
   }
-  for (let i = 0; i < 90; i++) {
-    const q = r() * TAU, d = 2.2 + 10 * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
+  for (let i = 0; i < 90 * wide * wide; i++) {
+    const q = r() * TAU, d = 2.2 + 10 * wide * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
     if (Math.abs(z) < 1.2 && x > -3 && x < 6) continue;
     lay(x, z, 0.35 + 1.5 * r() ** 2, 0.008 + 0.02 * r(), r() * TAU, 0.8 + 0.6 * r());
   }
@@ -543,13 +545,13 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
     return g;
   };
   const rocks = [], pebbles = [];
-  for (let i = 0; i < 34; i++) {
-    const q = r() * TAU, d = 3.5 + 13 * r(), x = d * Math.cos(q), z = d * Math.sin(q), k = 0.06 + 0.32 * r() ** 2.6;
+  for (let i = 0; i < 34 * wide * wide; i++) {
+    const q = r() * TAU, d = 3.5 + 13 * wide * r(), x = d * Math.cos(q), z = d * Math.sin(q), k = 0.06 + 0.32 * r() ** 2.6;
     if (blocked(x, z, -0.6)) continue;
     rocks.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 0.5, r() * TAU, r() * 0.5], s: [k * (1 + 0.7 * r()), k * (0.55 + 0.3 * r()), k * (0.9 + 0.5 * r())], c: [0.17, 0.158, 0.138, 1.1] });
   }
-  for (let i = 0; i < 2600; i++) {
-    const q = r() * TAU, d = 0.5 + 14 * r() ** 0.75, x = 1 + d * Math.cos(q), z = d * Math.sin(q), k = 0.007 + 0.026 * r() ** 3, w = 0.55 + 0.6 * r();
+  for (let i = 0; i < 2600 * wide; i++) {
+    const q = r() * TAU, d = 0.5 + 14 * wide * r() ** 0.75, x = 1 + d * Math.cos(q), z = d * Math.sin(q), k = 0.007 + 0.026 * r() ** 3, w = 0.55 + 0.6 * r();
     pebbles.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 3, r() * TAU, r()], s: [k * (1 + r()), k * 0.7, k], c: [0.16 * w, 0.135 * w, 0.108 * w, 3] });
   }
   instanced(rockShape(5), stone(), rocks, true);
@@ -557,8 +559,8 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [] } = {}
 
   // ---- 落ち葉と小枝：地面にぴったりでなく、少し浮いて重なる ----
   const litter = [[], [], [], []];
-  for (let i = 0; i < 30000; i++) {
-    const q = r() * TAU, d = 15 * r() ** 0.66, x = 1 + d * Math.cos(q), z = 0.5 + d * Math.sin(q);
+  for (let i = 0; i < 30000 * wide; i++) {
+    const q = r() * TAU, d = 15 * wide * r() ** 0.66, x = 1 + d * Math.cos(q), z = 0.5 + d * Math.sin(q);
     const clump = 0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 2.1)) * Math.sin(z * 1.4 + 0.6 * x);
     if (r() > 0.2 + 0.8 * clump) continue;
     const t = r(), k = t < 0.28 ? 0 : t < 0.5 ? 1 : t < 0.7 ? 2 : 3;

@@ -238,8 +238,11 @@ export function hideColor(px, py, pz, body, pal, cfg) {
  * 胴のあとに、首を細い筒でつなぐための行を作る（bodyLoft 用）。points は [x, y, 太さ, 横幅, 上のふくらみ, 下のふくらみ]。
  * 上下の点は、筒の進む向きに直角に置く。before は、ひとつ前の行のまん中
  */
-export const tubeRows = (points, before) => points.map(([x, y, T, w, nt = 2, nb = 2], i) => {
+export const tubeRows = (points, before) => points.map(([x, y, T, w, nt = 2, nb = 2, turn], i) => {
   const a = i ? points[i - 1] : before, b = points[Math.min(i + 1, points.length - 1)];
   const [tx, ty] = norm3([b[0] - a[0], b[1] - a[1], 0]);
-  return [x - (ty * T) / 2, y + (tx * T) / 2, x + (ty * T) / 2, y - (tx * T) / 2, w, 0.5, nt, nb];
+  if (turn === undefined) return [x - (ty * T) / 2, y + (tx * T) / 2, x + (ty * T) / 2, y - (tx * T) / 2, w, 0.5, nt, nb];
+  // 断面の向き（度）を決めて切る。急に曲がる所で、となりの断面と交わらないようにする
+  const c = Math.cos((turn * Math.PI) / 180), s = Math.sin((turn * Math.PI) / 180), L = T / 2 / (s * tx - c * ty);
+  return [x + c * L, y + s * L, x - c * L, y - s * L, w, 0.5, nt, nb];
 });

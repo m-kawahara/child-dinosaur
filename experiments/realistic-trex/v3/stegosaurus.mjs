@@ -355,7 +355,7 @@ export function paint([px, py, pz]) {
     q = lerp3(q, lerp3(PAL.beak, PAL.horn, 0.35 * fbm3(u * 30, v * 90, pz * 90, 3)), beak);
     // 口のすき間の中と、鼻のあなの奥
     const lip = upper ? UPPER.point(6, clamp(u, -0.1, 0.47)) : LOWER.point(2, clamp(ju, -0.04, 0.45));
-    const inside = u > 0.2 ? smoothstep(0, -0.008, ha - lip[0]) * (upper ? smoothstep(0.02, 0.008, v - lip[1]) : smoothstep(-0.02, -0.008, jv - lip[1])) : 0;
+    const inside = u > 0.2 && u < 0.445 ? smoothstep(0, -0.008, ha - lip[0]) * (upper ? smoothstep(0.02, 0.008, v - lip[1]) : smoothstep(-0.02, -0.008, jv - lip[1])) : 0;
     q = lerp3(q, PAL.mouth, inside);
     q = lerp3(q, [0.05, 0.035, 0.03], smoothstep(0.016, 0.008, Math.hypot((u - NOSTRIL[0]) * 0.6, v - NOSTRIL[1])) * smoothstep(0.006, -0.002, ha - NOSTRIL[2]) * smoothstep(0.02, 0.03, ha));
     const er = Math.hypot(...EYE.local(u, v, ha));
