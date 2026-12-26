@@ -6,11 +6,12 @@
 //   3. 写真（各1分ほど）
 //      全身  /v3.html?scene=forest&spp=320&w=2560&h=1440&jaw=0.17&views=hero&world=hero,portrait&save=realistic-trex-v3
 //      顔    /v3.html?scene=forest&spp=400&w=2560&h=1440&jaw=0.17&views=portrait&world=portrait,hero&save=realistic-trex-v3-face
+//   だい1わの、場面ごとの映像（オープニングからエンディングまで）は、npm run film で全部作れる（scripts/draw-film.mjs）
 //   4. 動画のコマ（12分ほど。from= と to= で、一部だけ描き直せる）
 //      /v3.html?scene=forest&clip=1&spp=30&w=1920&h=1080
 //   5. 音をつけてまとめる  node experiments/realistic-trex/v3/sound.mjs && node experiments/realistic-trex/v3/encode.mjs
 //   6. だい1わで使う     out/realistic-trex-v3.mp4 を public/real/trex.mp4 にコピーする
-// ほかの恐竜（いまはトリケラトプスの写真だけ）は、build.mjs に --dino=triceratops、ページに dino=triceratops をつける
+// ほかの恐竜は、build.mjs に --dino=triceratops、ページに dino=triceratops をつける
 //      /v3.html?dino=triceratops&scene=forest&spp=320&w=2560&h=1440&views=hero&save=realistic-triceratops
 // 形だけ見るとき  /v3.html?views=side,front34,head,mouth　　動きだけ見るとき  /v3.html?scene=forest&clip=sheet&spp=8&w=384&h=216&cols=6
 import * as THREE from "three";
@@ -270,6 +271,7 @@ async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
   const cols = sheet ? num("cols", 3) : 1;
   engine.renderer.setSize(W * cols, H * (sheet ? Math.ceil(frames.length / cols) : 1), false);
   engine.resize(W, H);
+  if (!sheet) navigator.wakeLock?.request("screen").catch(() => {}); // 長くかかるので、描いているあいだは PC を眠らせない
   const eye = V(0, 0, 0), t0 = performance.now(), actors = clip.actors ?? [{ m: trex, pose: clip.pose, apply: clip.apply }];
   let saving = Promise.resolve();
   /** t 秒のポーズにする。返すのは、1ぴき目のポーズ */

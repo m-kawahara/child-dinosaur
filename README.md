@@ -88,14 +88,28 @@ Studio の `Dino3DTest` で1ぴきずつ見られます（`name` と `view` を�
 - リアルな場面の映像がある恐竜では、上の「ほんもの」の映像は、はさまない
 - 名前は、恐竜の頭にかからないように左下に出す（`src/components/Telop.tsx` の `corner`）。ふきだしの場所は `src/scenes/FilmScene.tsx` の `BUBBLES`
 
-作り方（トリケラトプスの場面。ほかの恐竜は、名前を `trex`・`brachiosaurus`・`stegosaurus`・`pteranodon` に変える）：
+### 全部作る
 
-1. 体を作る：`node experiments/realistic-trex/v3/build.mjs --dino=triceratops`（ティラノサウルスだけは `--dino` を書かない）
+GPU のある PC で、`npm run voice` のあとに実行します。Chrome か Edge の窓が開いて、1コマずつ描いていきます。
+
+```sh
+npm run film -- --sample   # 場面ごとに 4 コマだけ描いて、全部でかかる時間を見積もる
+npm run film               # 全部描いて、音と文字を重ね、書き出す
+```
+
+- できるもの：`out/episode1-realistic.mp4`（動画）と `out/episode1-realistic-thumb.png`（サムネイル）。`npm run render` の `out/episode1.mp4` は上書きしない
+- 何時間もかかる。とちゅうで止めても、もう一度 `npm run film` とすると、続きから始まる。描いているあいだは PC が自分から眠らないようにするが、ノート PC のふたは閉じない
+- 一部だけ描き直す：`npm run film -- --parts=trex,ending`（書き出しは `npm run render`）。声の長さが変わった場面は、自分で気づいて描き直す。`experiments/` のプログラムを直したときは `--fresh` をつける
+- ほかの指定（大きさ・重ねる回数など）は `scripts/draw-film.mjs` のはじめに書いてある
+
+### 1つずつ手で作る
+
+トリケラトプスの場面の例です。ほかの場面は、名前を `trex`・`brachiosaurus`・`stegosaurus`・`pteranodon`・`opening`・`ending`・`thumbnail` に変えます。
+
+1. 体を作る：`node experiments/realistic-trex/v3/build.mjs --dino=triceratops`（ティラノサウルスだけは `--dino` を書かない。`opening`・`ending`・`thumbnail` には、5ひき全部の体がいる）
 2. サーバーを動かす：`node experiments/realistic-trex/serve.mjs`
 3. ブラウザで開いて、コマを描く：`http://localhost:5178/v3.html?dino=triceratops&film=episode1&scene=forest&clip=1&spp=30&w=1920&h=1080`（`from=` と `to=` で、一部だけ描き直せる）
-4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`
-
-オープニングとエンディングは、5ひき全部の体（1）を作ってから、3 と 4 の恐竜の名前を `opening`・`ending` に変えます。サムネイルは `dino=thumbnail` で1コマだけ描き（`spp=60&shadow=4096` くらいまで上げてよい）、4 の名前を `thumbnail` にすると、絵が `public/film/episode1/thumbnail.jpg` に入ります。そのあと `npm run thumbnail` で文字を重ねます。
+4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`（`thumbnail` は、絵を `public/film/episode1/thumbnail.jpg` に入れるだけ。文字は `npm run thumbnail` で重ねる）
 
 ## ナレーション（VOICEVOX）
 

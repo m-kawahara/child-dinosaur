@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const outDir = join(root, "out");
 const v3Dir = join(outDir, "realistic-trex-v3");
-const PORT = 5178;
+const PORT = Number(process.env.PORT ?? 5178);
 
 /** ページのほかに配るファイル（v3 のプログラム、three.js、build.mjs が作ったモデル） */
 const FILES = [
