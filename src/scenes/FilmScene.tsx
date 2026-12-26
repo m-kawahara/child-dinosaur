@@ -11,7 +11,7 @@ const BUBBLES: Partial<Record<DinoKind, { text: string; left: number; top: numbe
   triceratops: { text: "ドーン！", left: 470, top: 84, tail: "right" },
   brachiosaurus: { text: "もぐもぐ", left: 130, top: 110, tail: "right" },
   stegosaurus: { text: "ブンブン！", left: 170, top: 110, tail: "right" },
-  pteranodon: { text: "ビューン！", left: 1150, top: 110, tail: "left" },
+  pteranodon: { text: "ビューン！", left: 200, top: 64, tail: "right" },
 };
 /** なき声が映像の音に入っている恐竜（リアルなすがたに合わせて、低くひびく声にしてある） */
 const CRY_IN_FILM: DinoKind[] = ["trex"];
