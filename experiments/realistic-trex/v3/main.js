@@ -251,6 +251,7 @@ const clipViews = ({ camera, seconds, cuts = [0], cutView }) => cuts.map((from, 
 /** 動画のコマを1枚ずつ描く。clip=sheet なら、何コマかを1枚に並べて確かめる。fps を小さくすると、試し描き用のあらい動きになる */
 async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
   const FPS = num("fps", clip.fps), W = num("w", 1280), H = num("h", 720), spp = num("spp", 32), total = Math.round(FPS * clip.seconds);
+  const shutter = num("shutter", 0.5); // 1コマのうち、シャッターが開いている割合。fps=15 の試し描きは 0.25 で本番と同じ長さ
   const sheet = q.get("clip") === "sheet";
   const frames = sheet ? (q.get("frames") ?? "0,12,24,36,48,60,72,84,96,108,118,124,130,140,156,172,184,200").split(",").map(Number) : Array.from({ length: num("to", total) - num("from", 0) }, (_, i) => i + num("from", 0));
   const cols = sheet ? num("cols", 3) : 1;
@@ -277,7 +278,7 @@ async function renderClip(engine, trex, canvas, clip, { forest, name, food }) {
     cam.focus = eye.clone().sub(p).dot(axis) + 0.35;
     cam.aperture *= forest ? num("lens", 1) : 0; // 重ねる回数が少ない試し描きでは、ぼけを小さくする
     engine.focus = clip.focus(now);
-    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (0.5 * s) / FPS), syncEvery: 8 });
+    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (shutter * s) / FPS), syncEvery: 8 });
     engine.output(forest ? FOREST_LOOK() : STUDIO_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
     if (!sheet) {
       await saving; // 前のコマの保存を待つあいだに、このコマを描いておく
@@ -330,7 +331,7 @@ async function main() {
   if (forest) {
     status("森を作っています…");
     await new Promise((r) => setTimeout(r, 0));
-    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food }).userData.food;
+    if (make) food = buildWorld(engine, tex, { seed: num("seed", 5), views: clipViews(clip), feet: clip.prints, press: 0, wide: room.wide, tall: room.tall, food: clip.food, clear: clip.clear }).userData.food;
     else if (q.has("clip")) buildWorld(engine, tex, { seed: num("seed", 5), views: [CLIP_VIEW], feet: STEPS.filter((s) => s.t > -1).map((s) => [s.x + restBall(trex, "R")[0], s.tag === "R" ? 0.42 : -0.42]) });
     else {
       // 森は、写すカメラに合わせて生える。world で書けば、描く写真を減らしても同じ森になる

@@ -133,11 +133,12 @@ function brachiosaurus(m) {
   const pose = (t) => {
     const w = walkBody(plan, t, { bob: 0.04, sway: 0.12, roll: 0.018, yaw: 0.03, sink: 0.03, length: 3.1, tailWave: 0.045 });
     const breath = Math.sin(TAU * 0.25 * t), calm = 1 - w.k;
-    const reach = track([[4.3, 0], [5.9, 0.93], [BITE, 1], [6.75, 0.86], [7.1, 0.8], [11, 0.74]])(t);
+    // 歩きながら先に首を高く上げておき、枝のうしろから口を近づける（枝の中を通らないように）
+    const reach = track([[1.6, 0], [4.3, 1.22], [5.5, 1.2], [BITE, 1], [6.75, 0.86], [7.1, 0.8], [11, 0.74]])(t);
     const tug = track([[BITE, 0], [6.62, 1], [6.8, 0.25], [7.1, 0]])(t);
     const munch = hold(t, CHEW[0], CHEW[1], 0.3, 0.3), beat = TAU * 1.05 * (t - CHEW[0]);
     const open = track([[5.4, 0], [6.1, 1], [BITE, 0.05], [6.5, 0]])(t);
-    const look = 0.4 * ss(t, 1, 3.8) - 0.3 * ss(t, 4.4, 5.6) + 0.55 * ss(t, 7.3, 9.4);
+    const look = 0.4 * ss(t, 1, 3.8) - 0.3 * ss(t, 3.6, 5.2) + 0.55 * ss(t, 7.3, 9.4);
     const drift = (lag) => Math.sin(TAU * 0.13 * t - lag); // 長い首は、いつもゆっくりゆれる
     const nod = (lag) => thud(plan.landings.fore, t, 0.9, 1.7, 0.1 + lag);
     return {
@@ -201,7 +202,7 @@ function brachiosaurus(m) {
 // プテラノドン：羽ばたいて近づき、つばさを広げたまま大きく曲がって、また羽ばたいて遠ざかる
 // ============================================================
 function pteranodon() {
-  const SPEED = 8.5, MID = 4.2, FLAP = 1.02; // 進む速さ（m/秒）・カメラの前を通る時刻・1秒の羽ばたきの回数
+  const SPEED = 8.5, MID = 4.2, FLAP = 1.02, UP = 26; // 進む速さ（m/秒）・カメラの前を通る時刻・1秒の羽ばたきの回数・飛ぶ高さ
   const heading = track([[0, -0.62], [2.4, -0.45], [6.2, 0.75], [9, 1.15]]);
   const climb = track([[0, -0.9], [2.6, -0.5], [4.2, 0.1], [6.0, 0.5], [9, 1.2]]);
   // 向きと速さから、通り道を先に計算しておく
@@ -214,7 +215,7 @@ function pteranodon() {
     const f = clamp(t / STEP, 0, path.length - 1.001), i = Math.floor(f);
     return path[i].map((v, c) => mix(v, path[i + 1][c], f - i));
   };
-  const zero = raw(MID), at = (t) => raw(t).map((v, c) => v - zero[c] + [0, 20.6, 0][c]);
+  const zero = raw(MID), at = (t) => raw(t).map((v, c) => v - zero[c] + [0, UP, 0][c]);
   const power = (t) => 1 - hold(t, 2.35, 6.1, 0.7, 0.6); // 羽ばたくとき 1、風に乗るとき 0
   const stroke = (w) => 0.86 * Math.cos(w) + 0.14 * Math.cos(2 * w - 0.6); // 1 でいちばん上、-1 でいちばん下
   const pose = (t) => {
@@ -247,8 +248,8 @@ function pteranodon() {
     }
     return { x, y, z, heading: heading(t), pose: { at: [0, 1.6 * lift, 0], turn, jaw: 0.1 * hold(t, 4.6, 5.5, 0.15, 0.25) }, focus: [x, y + 3.25, z] };
   };
-  const eye = [5.2, 20.2, 13.6], size = track([[0, 0.42], [2.6, 0.62], [4.4, 0.74], [6.4, 0.55], [8.6, 0.36]]);
-  const shakeCam = handheld([{ t: 0, pos: eye, target: [0, 0, 0], fov: 1 }, { t: 9, pos: [6.0, 20.4, 13.2], target: [0, 0, 0], fov: 1 }], { shake: 1.2, aperture: 0.05 });
+  const eye = [5.2, UP - 0.4, 13.6], size = track([[0, 0.42], [2.6, 0.62], [4.4, 0.74], [6.4, 0.55], [8.6, 0.36]]);
+  const shakeCam = handheld([{ t: 0, pos: eye, target: [0, 0, 0], fov: 1 }, { t: 9, pos: [6.0, UP - 0.2, 13.2], target: [0, 0, 0], fov: 1 }], { shake: 1.2, aperture: 0.05 });
   const camera = (t) => {
     // 少しおくれて追いかけ、画面の中で決まった大きさに写るように、写す広さを変える
     const near = [-0.24, -0.16, -0.08, 0, 0.08].map((d) => at(t + d)), c = shakeCam(t);
@@ -256,7 +257,7 @@ function pteranodon() {
     const target = [p[0] + c.target[0] * 2, p[1] + 3.2 + c.target[1] * 2, p[2] + c.target[2] * 2], d = Math.hypot(...target.map((v, i) => v - c.pos[i]));
     return { ...c, target, fov: (2 * Math.atan(6.2 / size(t) / 2 / d / (16 / 9)) * 180) / Math.PI };
   };
-  return { seconds: 8.6, cuts: [0, 2.9, 5.6], cutView: { trees: 46 }, prints: [], pose, camera, apply: (m, p) => applyFly(m, p) };
+  return { seconds: 8.6, cuts: [0, 2.9, 5.6], cutView: { trees: 46 }, clear: { eye: [5.5, 13.4], path: Array.from({ length: 30 }, (_, i) => { const p = at(i * 0.3); return [p[0], p[2]]; }) }, prints: [], pose, camera, apply: (m, p) => applyFly(m, p) };
 }
 
 export const CLIPS = { triceratops, stegosaurus, brachiosaurus, pteranodon };

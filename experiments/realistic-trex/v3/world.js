@@ -327,8 +327,9 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
  *          trees: 木の数, front: 手前にぼけて写る葉 [左右 -1〜1, 距離, 大きさ], logs: たおれた木 [左右, near からの距離, 長さ, 太さ, 向き] }
  * feet … 足あとの場所。はじめの press 個は、ふまれて土が暗くなる
  * wide … 大きくすると、大きな恐竜のために空き地を広げる。tall … 空から見えるように、木の先まで葉をつける
+ * clear … { eye, path }。カメラ eye と、とぶ道 path のあいだに木を生やさない
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear } = {}) {
   FEET = feet;
   WIDE = wide;
   const r = rng(seed);
@@ -477,6 +478,11 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
       }
     };
     const spots = [];
+    const hides = (x, z) => clear?.path.some(([px, pz]) => {
+      const ax = px - clear.eye[0], az = pz - clear.eye[1], d = Math.hypot(ax, az), bx = x - clear.eye[0], bz = z - clear.eye[1];
+      const along = (bx * ax + bz * az) / d;
+      return along > 0 && along < d + 7 && Math.abs(bx * az - bz * ax) / d < 4.2;
+    });
     const gap = (x, z) => views.some((v) => {
       const dx = x - v.pos[0], dz = z - v.pos[1], t = Math.atan2(dz, dx) - v.dir;
       const side = (t - TAU * Math.round(t / TAU)) / v.half;
@@ -484,7 +490,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     });
     for (let i = 0, n = 0; i < 9000 && n < views.reduce((s, v) => s + (v.trees ?? 64), 0); i++) {
       const { x, z, d } = spot(5, 66, 1.25, 1.1);
-      if (gap(x, z) || blocked(x, z, 2.5) || Math.hypot(x, z) < 9 * wide || spots.some(([sx, sz, sr]) => Math.hypot(sx - x, sz - z) < sr)) continue;
+      if (gap(x, z) || hides(x, z) || blocked(x, z, 2.5) || Math.hypot(x, z) < 9 * wide || spots.some(([sx, sz, sr]) => Math.hypot(sx - x, sz - z) < sr)) continue;
       spots.push([x, z, 1.7 + 0.025 * d]);
       conifer(x, z, d, r() < 0.35 ? 2.6 + 2.5 * r() : 5 + 6 * r());
       n++;
@@ -499,7 +505,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     // 空からの眺め：遠くまで続く森
     if (tall) for (let i = 0; i < 420 * views.length; i++) {
       const { x, z, d } = spot(50, 190, 1.3, 0.8);
-      if (!spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) conifer(x, z, d, 0);
+      if (!hides(x, z) && !spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) conifer(x, z, d, 0);
     }
     // 恐竜が食べる枝：幹 trunk から tip へのびる枝（bough）と、口でちぎれる先の葉（sprig）。動かすのは main.js
     if (food) {
@@ -509,6 +515,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
       const twig = (list, k, turn, l) => {
         for (const roll of [0, 1.35]) list.push({ p: at(k), e: [1.45 + 0.35 * r(), yaw + turn, roll + 0.5 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(0.75 + 0.5 * r(), 0.5 * r()) });
       };
+      const stem = (a, b, w) => ({ p: at((a + b) / 2), e: [Math.PI / 2 + Math.asin((y1 - my) / long), yaw, 0], s: [w, long * (b - a), w], c: [0.1, 0.07, 0.05, -0.9] });
       const bough = [], sprig = [];
       for (let i = 0; i < 46; i++) twig(bough, 0.2 + 0.62 * (i / 46), (i % 2 ? 1 : -1) * (0.35 + 0.6 * r()), (0.8 + 0.5 * r()) * (1 - 0.5 * (i / 46)));
       // 口にくわえる葉は、横から見てもわかるように、いろいろな向きにたらす
@@ -516,7 +523,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
         const l = 0.36 + 0.24 * r();
         sprig.push({ p: at(0.84 + 0.14 * r()), e: [1.5 + 1.1 * r(), yaw + 2.6 * (r() - 0.5), 2.8 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(1.25 + 0.6 * r(), 0.3 + 0.5 * r()) });
       }
-      group.userData.food = { bough, sprig, stem: { p: at(0.5), e: [Math.PI / 2 + Math.asin((y1 - my) / long), yaw, 0], s: [0.045, long * 0.96, 0.045], c: [0.1, 0.07, 0.05, -0.9] }, root: [tx, y1, tz], tip: food.tip };
+      group.userData.food = { bough, sprig, stems: [stem(0, 0.85, 0.045), stem(0.83, 0.99, 0.02)], root: [tx, y1, tz], tip: food.tip };
     }
     // いちばん奥：かすんだ緑のかべ
     for (const v of views) for (let i = 0; i < 26; i++) {
@@ -532,8 +539,9 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     const spray = leafMat(sprayTexture(21), 0.5), eat = group.userData.food;
     instanced(card, spray, cards, false);
     if (eat) {
-      eat.bough = [instanced(card, spray, eat.bough, true, spray.uniforms.uAlpha.value), instanced(trunkG, stone(), [eat.stem], true)];
-      eat.sprig = [instanced(card, spray, eat.sprig, true, spray.uniforms.uAlpha.value)];
+      ["bough", "sprig"].forEach((k, i) => {
+        eat[k] = [instanced(card, spray, eat[k], true, spray.uniforms.uAlpha.value), instanced(trunkG, stone(), [eat.stems[i]], true)];
+      });
       for (const m of [...eat.bough, ...eat.sprig]) m.matrixAutoUpdate = false;
     }
     instanced(new THREE.PlaneGeometry(1, 1), leafMat(bushTexture(31), 0.5), bushes, false);
