@@ -162,6 +162,7 @@ export function brachioPose(m, plan, { reach: reachAt, bite: BITE, chew: CHEW, o
     // くわえる前に少し身を引き、口を開けたまま前へ出てくわえる。引っぱって、ちぎれたいきおいで少しのけぞる
     const lunge = track([[BITE - 1.6, 0], [BITE - 0.85, -0.5], [BITE - 0.04, 0]])(t);
     const tug = track([[BITE + 0.12, 0], [BITE + 0.5, 0.55], [BITE + TEAR, 1], [BITE + TEAR + 0.2, 1.3], [BITE + TEAR + 0.9, 0]])(t);
+    const rise = track([[BITE - 0.95, 0], [BITE - 0.45, 1], [BITE - 0.12, 0.85], [BITE + 0.14, 0]])(t); // 枝が口のまん中に入るように、鼻先を上げて近づく
     const strain = hold(t, BITE + 0.15, BITE + TEAR, 0.25, 0.08), nip = hold(t, BITE - 0.02, CHEW[0], 0.05, 0.4);
     const munch = hold(t, CHEW[0], CHEW[1], 0.3, 0.3), beat = TAU * CHEW_BEAT * (t - CHEW[0]);
     const drift = (lag) => Math.sin(TAU * 0.13 * t - lag); // 長い首は、いつもゆっくりゆれる
@@ -176,7 +177,7 @@ export function brachioPose(m, plan, { reach: reachAt, bite: BITE, chew: CHEW, o
           [-0.09 + 0.1 * reach - 0.02 * tug - 0.014 * nod(0.12) + 0.008 * drift(0.6), -0.07 * look + 0.02 * drift(1.5)],
           [-0.05 - 0.02 * reach - 0.025 * tug - 0.012 * nod(0.24) + 0.01 * drift(1.2), -0.09 * look + 0.02 * drift(2)],
         ],
-        head: [0.12 + 0.2 * reach - 0.07 * tug + 0.02 * nod(0.3) + 0.02 * munch * Math.sin(beat - 0.6) + 0.1 * jaw(t), -0.16 * look + 0.1 * tug, 0.05 * look + 0.06 * strain * Math.sin(TAU * 1.7 * (t - BITE))],
+        head: [0.12 + 0.2 * reach - 0.07 * tug + 0.13 * rise + 0.02 * nod(0.3) + 0.02 * munch * Math.sin(beat - 0.6) + 0.1 * jaw(t), -0.16 * look + 0.1 * tug, 0.05 * look + 0.06 * strain * Math.sin(TAU * 1.7 * (t - BITE))],
         jaw: 0.46 * open + 0.045 * nip + munch * 0.17 * (0.5 + 0.5 * Math.sin(beat)) + 0.36 * jaw(t), grind: munch * 0.05 * Math.cos(beat),
         tail: w.tail().map((r, i) => add(r, [0.008 * breath * calm + 0.008, 0.045 * calm * Math.sin(TAU * 0.13 * t - i * 0.5) + 0.015])),
         breath: calm * 0.01 * breath,
@@ -195,7 +196,7 @@ const headAt = (m, pose, t) => {
   return m.bones.head.matrixWorld.clone();
 };
 /** くわえた葉をかむ場所（頭の骨から見て）。上あごと下あごのあいだの、おくのほう */
-const lips = (m) => new THREE.Vector3(...m.rest.jaw).lerp(new THREE.Vector3(...m.tail.head), 0.68).sub(new THREE.Vector3(...m.rest.head));
+const lips = (m) => new THREE.Vector3(...m.rest.jaw).lerp(new THREE.Vector3(...m.tail.head), 0.62).sub(new THREE.Vector3(...m.rest.head));
 const gripAt = (m, pose, t) => lips(m).applyMatrix4(headAt(m, pose, t));
 /** bite のときに、枝の先がある場所 */
 export const biteTip = (m, pose, bite) => gripAt(m, pose, bite).toArray();

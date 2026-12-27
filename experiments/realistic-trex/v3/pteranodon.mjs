@@ -1,5 +1,5 @@
 // リアルなプテラノドンの形・色・骨。つばさを広げて、風に乗っている姿で作る。
-// つばさを広げた長さ およそ 6 m、頭はくちばしから とさかの先まで 1.8 m。
+// つばさを広げた長さ およそ 6 m、頭はくちばしから とさかの先まで 2.1 m。黒い体に、黒くふちどられた真っ赤なつばさ。とさかは剣のように長い。
 // 体とうでの骨は距離関数、つばさの膜はうすい1枚の面、体の毛は細い三角形で作る（extras）。
 // 座標: x が前（頭の向き）、y が上、z が右。単位はメートル。体の中心は y=3.2 にあり、写すときに高さを変える。
 import { boxDist, clamp, mix, norm3, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
@@ -69,7 +69,7 @@ const LOWER = lowerLoft([
   [0.0, -0.02, 0.052, -0.082],
   [-0.07, -0.03, 0.046, -0.074],
 ]);
-const CREST = [[0.3, 0.12], [0.2, 0.176], [0.08, 0.222], [-0.08, 0.278], [-0.26, 0.338], [-0.46, 0.402], [-0.64, 0.455], [-0.755, 0.482], [-0.765, 0.468], [-0.69, 0.42], [-0.52, 0.33], [-0.36, 0.235], [-0.22, 0.135], [-0.12, 0.06], [0.0, 0.04]];
+const CREST = [[0.32, 0.12], [0.22, 0.19], [0.08, 0.27], [-0.1, 0.36], [-0.32, 0.45], [-0.58, 0.55], [-0.84, 0.66], [-1.06, 0.78], [-1.07, 0.76], [-0.92, 0.6], [-0.72, 0.44], [-0.5, 0.3], [-0.3, 0.17], [-0.13, 0.06], [0.0, 0.04]];
 const sdCrest = (u, v, pz) => {
   const e = sdPoly(u, v, CREST);
   if (e > 0.2) return [e, e];
@@ -79,7 +79,7 @@ const sdCrest = (u, v, pz) => {
 };
 const BEAK = 0.3;
 const NOSTRIL = [0.33, 0.082];
-const BOX_HEAD = [-0.24, 3.2, -0.12, 1.68, 4.06, 0.12];
+const BOX_HEAD = [-0.62, 3.2, -0.12, 1.68, 4.5, 0.12];
 function sdSkull(u, v, pz, az) {
   let up = UPPER.query(u, v, pz);
   if (up > 0.25) return up;
@@ -87,7 +87,7 @@ function sdSkull(u, v, pz, az) {
   up = smin(up, sdEllipsoid(u, v, az, [0.03, 0.03, 0.05], [0.07, 0.05, 0.016]), 0.025);
   return smax(up, -sdEllipsoid(u, v, az, [0.265, 0.07, 0.062], [0.075, 0.026, 0.018]), 0.02);
 }
-const EYE = makeEye((u, v, z) => sdSkull(u, v, z, z), { u: 0.105, v: 0.098, axis: [0.2, 0.06, 0.98], r: 0.021, sink: 0.012, open: 1.25, wide: 0.84 });
+const EYE = makeEye((u, v, z) => sdSkull(u, v, z, z), { u: 0.105, v: 0.098, axis: [0.2, 0.06, 0.98], r: 0.024, sink: 0.006, open: 1.05, wide: 0.98, slant: -0.42 });
 function sdHeadLocal(u, v, pz, az) {
   let up = sdSkull(u, v, pz, az);
   up = smin(up, sdCrest(u, v, pz)[0], 0.022);
@@ -98,7 +98,11 @@ function sdHeadLocal(u, v, pz, az) {
   let d = smin(up, lo, mix(0.03, 0.002, smoothstep(0.12, 0.22, u)));
   const [mu, mv] = toMiddle(u, v);
   d = smin(d, sdEllipsoid(mu, mv, az, [0.07, -0.006, 0.042], [0.06, 0.03, 0.011]), 0.016);
-  return u > 0.02 && u < 0.2 ? EYE.carve(d, u, v, az) : d;
+  if (u <= 0.02 || u >= 0.2) return d;
+  d = EYE.carve(d, u, v, az);
+  // 眉のひさし：前が下がった、するどい目つきにする
+  const [ex, ey, ez] = EYE.local(u, v, az), k = EYE.k;
+  return Math.hypot(ex, ey, ez) < 0.2 * k ? smin(d, sdMuscle(ex / k, ey / k, ez / k, [0.1, 0.02, 0.034], [-0.1, 0.05, 0.032], 0.024, 0.027) * k, 0.016 * k) : d;
 }
 const sdHead = (px, py, pz) => {
   const far = boxDist(px, py, pz, BOX_HEAD);
@@ -220,12 +224,14 @@ export function sdf(px, py, pz) {
 }
 
 // ============================================================
-// 色：海鳥のように、背中は茶色がかった灰色、おなかは白い。とさかは赤い
+// 色：背中もおなかも黒っぽく、つばさととさかは真っ赤
 // ============================================================
+/** つばさの膜：赤。前とうしろのふち、先のほう、血管は黒い */
+const MEMBRANE = { root: [0.55, 0.05, 0.03], tip: [0.75, 0.1, 0.04], mottle: [0.2, 0.02, 0.02], edge: [0.025, 0.018, 0.02], vein: [0.12, 0.01, 0.01] };
 const PAL = {
-  back: [0.26, 0.215, 0.19], flank: [0.48, 0.415, 0.35], belly: [0.66, 0.6, 0.51], dark: [0.17, 0.14, 0.13],
-  skin: [0.4, 0.31, 0.27], skinDark: [0.22, 0.165, 0.15], face: [0.62, 0.47, 0.36], crest: [0.66, 0.2, 0.12], crestHot: [0.82, 0.36, 0.14], crestDark: [0.24, 0.085, 0.07],
-  beak: [0.72, 0.58, 0.36], beakTip: [0.3, 0.24, 0.2], claw: [0.15, 0.125, 0.11], lid: [0.2, 0.13, 0.115], mouth: [0.5, 0.25, 0.22],
+  back: [0.04, 0.036, 0.038], flank: [0.09, 0.075, 0.075], belly: [0.3, 0.25, 0.22], dark: [0.02, 0.018, 0.02],
+  skin: [0.12, 0.08, 0.075], skinDark: [0.05, 0.035, 0.035], face: [0.14, 0.1, 0.09], crest: [0.72, 0.06, 0.03], crestHot: [0.95, 0.4, 0.06], crestDark: [0.05, 0.02, 0.02],
+  beak: [0.82, 0.62, 0.3], beakTip: [0.1, 0.06, 0.05], claw: [0.15, 0.125, 0.11], lid: [0.2, 0.13, 0.115], mouth: [0.5, 0.25, 0.22],
 };
 export function paint([px, py, pz]) {
   const az = Math.abs(pz), n1 = fbm3(px * 5 + 3, py * 5, pz * 5, 3), n2 = fbm3(px * 22, py * 22, pz * 22, 3);
@@ -233,7 +239,7 @@ export function paint([px, py, pz]) {
   const [u, v] = toHead(px, py, pz), headBox = boxDist(px, py, pz, BOX_HEAD) <= 0;
   BODY.query(px, py, pz);
   const fur = furLength(px, py, pz) / 0.024;
-  // 高さで、おなかの白と背中の茶色を分ける
+  // 高さで、おなかと背中の色を分ける
   const mid = px < 0.2 ? mix(3.06, 3.13, smoothstep(-0.4, 0.15, px)) : mix(3.13, 3.44, smoothstep(0.2, 0.56, px));
   const up = smoothstep(-0.05, 0.09, py - mid + 0.05 * (n1 - 0.5));
   let c = lerp3(PAL.belly, PAL.flank, smoothstep(0, 0.45, up));
@@ -413,10 +419,10 @@ function wingSheets(coarse) {
   };
   const mainLook = (a, b, p) => {
     const n = fbm3(p[0] * 5, 2, p[2] * 5, 4), fine = fbm3(p[0] * 30, 1, p[2] * 30, 2), v = veins(p[0], p[2], 1);
-    let c = lerp3([0.43, 0.32, 0.27], [0.55, 0.42, 0.34], smoothstep(0.35, 0.65, n));
-    c = lerp3(c, [0.2, 0.15, 0.14], 0.38 * smoothstep(0.5, 0.72, fbm3(p[0] * 9 + 4, 7, p[2] * 9, 3)));
-    c = lerp3(c, [0.18, 0.13, 0.125], 0.75 * smoothstep(0.1, 0.0, b) + 0.6 * smoothstep(0.9, 1, b) + 0.45 * smoothstep(0.55, 1, a));
-    c = lerp3(c, [0.3, 0.1, 0.08], 0.3 * v);
+    let c = lerp3(MEMBRANE.root, MEMBRANE.tip, smoothstep(0.35, 0.65, n));
+    c = lerp3(c, MEMBRANE.mottle, 0.38 * smoothstep(0.5, 0.72, fbm3(p[0] * 9 + 4, 7, p[2] * 9, 3)));
+    c = lerp3(c, MEMBRANE.edge, clamp(0.85 * smoothstep(0.14, 0.0, b) + 0.9 * smoothstep(0.84, 0.92, b + 0.06 * (n - 0.5)) + 0.95 * smoothstep(0.62, 0.86, a + 0.1 * (n - 0.5)), 0, 0.96));
+    c = lerp3(c, MEMBRANE.vein, 0.45 * v);
     return { rgb: mul3(c, 0.86 + 0.28 * fine), wrinkle: 0.25, ao: mix(0.72, 1, smoothstep(0, 0.12, a)), thin: clamp((0.95 - 0.35 * v - 0.55 * smoothstep(0.3, 0, b) - 0.35 * smoothstep(0.94, 1, b)) * mix(1.1, 0.5, smoothstep(0.35, 0.68, n)) * mix(0.55, 1, smoothstep(0, 0.22, a)), 0.05, 1) };
   };
   const mainBones = (a, b, tag) => {
@@ -439,7 +445,7 @@ function wingSheets(coarse) {
   };
   const frontLook = (a, b, p) => {
     const m = mainLook(0.3, 0.5, p);
-    return { ...m, rgb: lerp3(m.rgb, [0.2, 0.15, 0.14], 0.5 * smoothstep(0.12, 0, b)), thin: m.thin * smoothstep(1.0, 0.8, b), ao: mix(0.75, 1, smoothstep(0, 0.2, a)) };
+    return { ...m, rgb: lerp3(m.rgb, MEMBRANE.edge, 0.5 * smoothstep(0.12, 0, b)), thin: m.thin * smoothstep(1.0, 0.8, b), ao: mix(0.75, 1, smoothstep(0, 0.2, a)) };
   };
   const frontBones = (a, b, tag) => {
     const w = new Map(), body = 1 - smoothstep(0.02, 0.5, a);
@@ -490,10 +496,10 @@ function furPart(parts, coarse) {
 export const extras = (parts, coarse) => [...wingSheets(coarse), furPart(parts, coarse)];
 
 export const TEETH = [];
-export const EYES = SIDES.map(([, s]) => ({ center: flip(fromHead(...EYE.c), s), axis: flip(dirFromHead(EYE.axis), s), up: flip(dirFromHead(EYE.up), s), radius: EYE.r }));
+export const EYES = SIDES.map(([, s]) => ({ center: flip(fromHead(...EYE.c), s), axis: flip(dirFromHead(EYE.axis), s), up: flip(dirFromHead(EYE.up), s), radius: EYE.r * 0.985, iris: { inner: [0.95, 0.5, 0.035], outer: [0.55, 0.13, 0.008] }, slit: true }));
 export const REGIONS = [
   { name: "face", min: [0.42, 3.2, -0.09], max: [1.68, 3.78, 0.09], h: 0.0034, slack: 3 },
-  { name: "crest", min: [-0.24, 3.5, -0.06], max: [0.7, 4.06, 0.06], h: 0.0042, slack: 3 },
+  { name: "crest", min: [-0.62, 3.5, -0.06], max: [0.95, 4.5, 0.06], h: 0.0042, slack: 3 },
   { name: "fingers", min: [0.1, 3.22, -1.62], max: [0.5, 3.46, 1.62], h: 0.0036, slack: 3, minAbsZ: 1.36 },
   { name: "feet", min: [-1.2, 2.92, -0.36], max: [-0.78, 3.06, 0.36], h: 0.0036, slack: 3 },
   { name: "arms", min: [-0.52, 3.12, -3.1], max: [0.36, 3.56, 3.1], h: 0.006, slack: 3, minAbsZ: 0.24 },

@@ -177,6 +177,7 @@ uniform sampler2D uPebble;
 uniform sampler2D uWrinkle;
 uniform sampler2D uNoise;
 uniform float uClay;
+uniform float uSheen; // 皮ふのてかり（黒い体が、日なたで白っぽくならないように弱められる）
 uniform vec4 uRelief; // ウロコ細, ウロコ粗, しわ, 予備
 
 vec4 tri(sampler2D t, vec3 p, vec3 w, out vec3 g) {
@@ -231,7 +232,7 @@ void main() {
   // 皮ふの中で光が少し広がる：影のふちが赤みをおびる
   vec3 soft = vec3(0.30, 0.13, 0.08) * (smoothstep(-0.35, 0.45, nl) - max(nl, 0.0)) * smoothstep(-0.25, 0.2, dot(Ng, uSunDir));
   vec3 c = albedo / PI * uSunColor * sh * (max(nl, 0.0) + max(soft, 0.0));
-  c += uSunColor * sh * max(nl, 0.0) * ggx(N, V, uSunDir, rough, 0.04);
+  c += uSunColor * sh * max(nl, 0.0) * ggx(N, V, uSunDir, rough, 0.04) * uSheen;
 
 #ifdef THIN
   // 膜の向こうがわに当たった光が、赤くすける
@@ -245,7 +246,7 @@ void main() {
 
   // 空・照り返し
   float ne = max(dot(N, uEnvDir), 0.0), se = ne > 0.0 ? envShadow(vW, Ng) : 0.0;
-  if (se > 0.0) c += envLight(vW) * se * ne * (albedo / PI + ggx(N, V, uEnvDir, max(rough, 0.42), 0.04));
+  if (se > 0.0) c += envLight(vW) * se * ne * (albedo / PI + ggx(N, V, uEnvDir, max(rough, 0.42), 0.04) * uSheen);
   // 体どうしの照り返し（くぼみの中が真っ黒にならないように）
   c += albedo * albedo * (1.0 - ao) * uSkyIrr * 0.12;
   // ぬれた所の映りこみ
