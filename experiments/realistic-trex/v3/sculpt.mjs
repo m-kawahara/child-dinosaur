@@ -222,8 +222,8 @@ const EYE = { u: 0.565, v: 0.408, axis: norm3([0.5, 0.1, 0.86]), r: 0.054 };
 }
 const EYE_UP = (() => {
   const [a, b, c] = EYE.axis;
-  // まぶたの長い向き：前が少し下がる
-  const side = norm3([c, -0.3, -a]);
+  // まぶたの長い向き：前が下がって、にらんでいるように見える
+  const side = norm3([c, -0.42, -a]);
   const up = [b * side[2] - c * side[1], c * side[0] - a * side[2], a * side[1] - b * side[0]];
   return { side, up: up[1] < 0 ? up.map((x) => -x) : up };
 })();
@@ -235,9 +235,10 @@ const eyeLocal = (u, v, az) => {
 };
 /** まぶたのすき間（アーモンド形）。中がマイナス */
 const eyeSlit = (ex, ey) => {
-  const w = clamp(1 - (ex / 0.056) ** 2, 0, 1);
-  const upper = 0.011 * Math.pow(w, 0.55), lower = -0.024 * Math.pow(w, 0.75);
-  return Math.max(ey - upper, lower - ey, Math.abs(ex) - 0.055);
+  const w = clamp(1 - (ex / 0.05) ** 2, 0, 1);
+  // 上のふちはまっすぐで、後ろだけ少し高い（怒った目）
+  const upper = 0.009 * Math.pow(w, 0.4) - 0.1 * ex * w, lower = -0.027 * Math.pow(w, 0.75);
+  return Math.max(ey - upper, lower - ey, Math.abs(ex) - 0.049);
 };
 
 /** 眉の上にならぶ、角のようなこぶ [u, v, z, 半径] */
@@ -307,10 +308,12 @@ function sdHeadLocal(u, v, pz, az) {
       // 目のまわりのくぼみ → 目の玉の入る穴 → まぶた（すき間のあいた殻）
       d = smax(d, -(Math.hypot(ex * 0.9, ey * 1.05, ez - 0.05) - 0.062), 0.03);
       d = smin(d, r - EYE.r - 0.008, 0.02);
+      // 眉のひさし：上まぶたのまるみをかくし、目に影を落とす
+      d = smin(d, sdMuscle(ex, ey, ez, [0.085, 0.024, 0.036], [-0.08, 0.047, 0.034], 0.022, 0.024), 0.018);
       d = smax(d, -Math.max(r - EYE.r - 0.001, -ez), 0.004);
       d = smax(d, -Math.max(eyeSlit(ex, ey), r - EYE.r - 0.045, -ez), 0.005);
-      const lid = smax(Math.abs(r - EYE.r - 0.006) - 0.0055, -eyeSlit(ex, ey), 0.006);
-      if (ez > -0.01) d = smin(d, lid, 0.012);
+      const lid = smax(Math.abs(r - EYE.r - 0.0075) - 0.007, -eyeSlit(ex, ey), 0.006);
+      if (ez > -0.04) d = smin(d, lid, 0.012);
     }
   }
   return d;
@@ -727,7 +730,8 @@ export function paint([px, py, pz], [nx, ny]) {
     }
     const [ex, ey, ez] = eyeLocal(u, v, az / HK);
     const er = Math.hypot(ex, ey, ez);
-    if (er < 0.064) wet = Math.max(wet, 0.5 * smoothstep(0.064, 0.058, er));
+    // ぬれているのは、目に近いまぶたのふちだけ（くぼみの奥までぬらすと、空が映って白い点になる）
+    if (er < 0.064 && ez > 0) wet = Math.max(wet, 0.3 * smoothstep(0.064, 0.058, er) * smoothstep(0.006, 0.001, eyeSlit(ex, ey)));
   }
   const wrinkle = clamp(0.55 + 0.6 * (n1 - 0.5) + 0.35 * smoothstep(0.55, 0.8, a) - 0.5 * head, 0, 1) * scale;
   return { rgb: c, wet, claw: 0, scale: scale * (1 - 0.25 * smoothstep(0.6, 0.85, a) * (1 - head)), wrinkle };
@@ -915,8 +919,9 @@ export const EYES = [1, -1].map((s) => {
     center: flip(fromHead(...EYE.c)),
     axis: flip(dirFromHead(EYE.axis)),
     up: flip(dirFromHead(EYE_UP.up)),
-    radius: EYE.r * HK,
-    iris: { inner: [0.62, 0.33, 0.035], outer: [0.3, 0.11, 0.01] }, // 黄色い目
+    radius: EYE.r * HK * 0.98, // まぶたから、ふちがはみ出さないように少し小さく
+    iris: { inner: [0.85, 0.46, 0.035], outer: [0.5, 0.12, 0.008] }, // 金色から、ふちのオレンジへ
+    slit: true, // たてに細いひとみ
   };
 });
 
