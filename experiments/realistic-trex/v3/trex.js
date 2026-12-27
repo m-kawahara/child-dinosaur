@@ -43,8 +43,8 @@ export async function loadTrex(engine, tex, base, name = "model") {
 
   const group = new THREE.Group();
   const uniforms = { ...engine.u, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uNoise: { value: tex.noise }, uRelief: { value: new THREE.Vector4(0.42, 0.5, 0.5, 0) } };
-  // 深いしわで裏返った小さな三角形が、穴に見えないように、ティラノ以外は両面を描く
-  const side = name === "model" ? THREE.FrontSide : THREE.DoubleSide;
+  // 深いしわや薄いまぶたで裏返った小さな三角形が、穴（空が透けた白い点）に見えないように、両面を描く
+  const side = THREE.DoubleSide;
   const body = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: skinVert, fragmentShader: skinFrag, uniforms, side, defines }));
   body.add(list[meta.bones.findIndex((b) => b.parent < 0)]);
   body.updateMatrixWorld(true);
@@ -64,7 +64,8 @@ export async function loadTrex(engine, tex, base, name = "model") {
     engine.caster(mesh);
   }
   // 目
-  const eyeMat = new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: eyeFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise } } });
+  const { inner, outer } = meta.eyes[0].iris ?? { inner: [0.2, 0.088, 0.022], outer: [0.07, 0.028, 0.01] };
+  const eyeMat = new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: eyeFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uIrisIn: { value: new THREE.Vector3(...inner) }, uIrisOut: { value: new THREE.Vector3(...outer) }, uSlit: { value: meta.eyes[0].slit ? 1 : 0 } } });
   const eyes = meta.eyes.map((e) => {
     const z = new THREE.Vector3(...e.axis).normalize();
     const y = new THREE.Vector3(...e.up).addScaledVector(z, -z.dot(new THREE.Vector3(...e.up))).normalize();

@@ -307,6 +307,8 @@ export const eyeFrag = /* glsl */ `
 ${COMMON}
 varying vec3 vW, vN, vL;
 uniform sampler2D uNoise;
+uniform vec3 uIrisIn, uIrisOut; // 虹彩の色（ひとみのまわり・外がわ）
+uniform float uSlit; // 0：まるいひとみ、1：たてに細いひとみ
 void main() {
   // vL は目の中の座標（z が外向き、y が上）。角膜の下の虹彩を、少し奥にあるように描く
   vec3 l = normalize(vL);
@@ -314,13 +316,16 @@ void main() {
   float a = atan(l.y, l.x);
   vec3 N = normalize(vN), V = normalize(uCam - vW);
   float iris = 0.74, pupil = 0.33;
-  float t = clamp((r - pupil) / (iris - pupil), 0.0, 1.0);
+  // 細いひとみのふちまでの距離（まん中がいちばん太く、上下の先がとがる）
+  float slit = abs(l.x) - 0.12 * max(1.0 - l.y * l.y / 0.4, 0.0);
+  float t = clamp(mix((r - pupil) / (iris - pupil), max(slit * 1.5, (r - 0.12) / (iris - 0.12) * 0.9), uSlit), 0.0, 1.0);
+  t = mix(t, max(t, smoothstep(iris - 0.12, iris, r)), uSlit);
   float fib = texture(uNoise, vec2(a / 6.2832 * 2.0, r * 0.35)).a * 0.6 + texture(uNoise, vec2(a / 6.2832 * 6.0, r * 0.2)).a * 0.4;
-  vec3 col = mix(vec3(0.2, 0.088, 0.022), vec3(0.07, 0.028, 0.01), smoothstep(0.15, 1.0, t));
-  col = mix(col, vec3(0.3, 0.17, 0.045), smoothstep(0.35, 0.05, t) * 0.7);
+  vec3 col = mix(uIrisIn, uIrisOut, smoothstep(0.15, 1.0, t));
+  col = mix(col, uIrisIn * vec3(1.5, 1.93, 2.05), smoothstep(0.35, 0.05, t) * 0.7);
   col *= 0.3 + 1.4 * fib;
   col *= smoothstep(1.0, 0.86, t);
-  col *= smoothstep(pupil - 0.02, pupil + 0.03, r);
+  col *= mix(smoothstep(pupil - 0.02, pupil + 0.03, r), smoothstep(-0.015, 0.025, slit), uSlit);
   vec3 sclera = vec3(0.09, 0.055, 0.04) * (0.7 + 0.5 * fib);
   vec3 albedo = mix(col, sclera, smoothstep(iris - 0.01, iris + 0.05, r));
   float sh = lookup(uSunMap, uSunMat, vW + N * uBias.x), se = lookup(uEnvMap, uEnvMat, vW + N * uBias.y);

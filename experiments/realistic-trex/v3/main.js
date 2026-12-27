@@ -52,7 +52,7 @@ const LIGHTS = {
 };
 
 const VIEWS = {
-  side: { pos: [-1.2, 2.3, 26], target: [-1.2, 2.05, 0], fov: 14.5 },
+  side: { pos: [-0.1, 2.4, 26], target: [-0.1, 2.3, 0], fov: 15.5 },
   front34: { pos: [13, 2.0, 11.5], target: [0.4, 2.15, 0], fov: 21 },
   front: { pos: [19, 2.1, 0.01], target: [0, 2.2, 0], fov: 15 },
   rear34: { pos: [-13, 3.2, 14], target: [-1.6, 2.0, 0], fov: 22 },
@@ -117,7 +117,7 @@ const DINO_VIEWS = {
 /** 森の中でとる写真。aperture はレンズの半径、focus はピントの距離（書かなければ target まで） */
 const SHOTS = {
   hero: { pos: [11.3, 1.25, 9.5], target: [0.35, 2.3, 0], fov: 29, focus: 12.2, aperture: 0.075, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
-  portrait: { pos: [12.6, 2.5, 7.4], target: [3.86, 3.41, 0.12], fov: 10.6, focus: 10.75, aperture: 0.065 },
+  portrait: { pos: [12.9, 2.5, 7.5], target: [4.05, 3.32, 0.12], fov: 13, focus: 10.75, aperture: 0.065 },
 };
 const DINO_SHOTS = {
   triceratops: {
