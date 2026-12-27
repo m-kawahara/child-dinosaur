@@ -83,7 +83,7 @@ const HC = Math.cos(HEAD.tilt), HS = Math.sin(HEAD.tilt);
  * 鼻先をまるくする：u が鼻先に近いほど前へのばして、平らな壁にならないようにする。
  * noseOut は形の表の u → 実際の u、noseIn はその逆
  */
-const NOSE = { from: 1.12, tip: 1.425, out: 0.095 };
+const NOSE = { from: 1.12, tip: 1.425, out: 0.05 };
 const noseOut = (u) => (u <= NOSE.from ? u : u + NOSE.out * ((u - NOSE.from) / (NOSE.tip - NOSE.from)) ** 3);
 const noseIn = (x) => {
   if (x <= NOSE.from) return x;
@@ -265,6 +265,8 @@ function sdHeadLocal(u, v, pz, az) {
       const bumps = noise3(u * 17, 3.1, pz * 15 + 7) * 0.6 + noise3(u * 31, 8.7, pz * 28) * 0.4;
       up -= 0.024 * smoothstep(0.42, 0.75, bumps) * smoothstep(0.68, 0.8, u) * smoothstep(1.28, 1.15, u) * smoothstep(0.115, 0.05, az) * smoothstep(0.24, 0.32, v);
     }
+    // 鼻先のまるみ：輪切りをつないだだけだと、先が平らな壁になって、アップで潰れて見える
+    up = smin(up, sdEllipsoid(noseOut(u), v, az, [1.315, 0.155, 0], [0.21, 0.155, 0.128]), 0.05);
     // 鼻のあな（ふちが少し盛り上がる）
     up = smin(up, sdEllipsoid(u, v, az, [NOSTRIL[0], NOSTRIL[1], NOSTRIL[2] - 0.012], [0.056, 0.038, 0.026]), 0.022);
     up = smax(up, -sdMuscle(u, v, az, [NOSTRIL[0] - 0.03, NOSTRIL[1] - 0.012, NOSTRIL[2] - 0.012], [NOSTRIL[0] + 0.032, NOSTRIL[1] + 0.012, NOSTRIL[2] + 0.004], 0.017, 0.036), 0.01);
@@ -282,6 +284,8 @@ function sdHeadLocal(u, v, pz, az) {
     if (ju > 0.5) {
       if (lo < 0.06) lo = smin(lo, rowDist(ROW_LO, ju, jv, az, LOWER.point(2, clamp(ju, 0, 1.37))[1] - 0.02) - 0.016, 0.016);
     }
+    // あご先のまるみ（鼻先と同じ理由）
+    lo = smin(lo, sdEllipsoid(ju, jv, az, [1.29, -0.125, 0], [0.155, 0.085, 0.09]), 0.04);
     // 舌
     lo = smin(lo, sdMuscle(ju, jv, pz, [0.3, -0.06, 0], [1.16, -0.058, 0], 0.036, 0.088), 0.02);
     // あごの後ろの筋肉
