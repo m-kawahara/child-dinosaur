@@ -128,18 +128,18 @@ function triceratops(m, b) {
 // ============================================================
 function brachiosaurus(m, b) {
   const [one, two] = b.acts, [v0, v1] = b.voice, cries = b.acts.map((a) => a.cry);
-  const BITE = mix(v0, v1, 0.68), CHEW = [BITE + 0.95, two.cry - 0.35];
+  const BITE = mix(v0, v1, 0.68), CHEW = [BITE + 1.7, two.cry - 0.35];
   const NECK = mix(v0, v1, 0.26), PAN = onFrame(mix(v0, v1, 0.1)), FACE = onFrame(BITE - 1.35), CALL = onFrame(two.cry - 0.3), LEAVE = onFrame(b.go + 1.9);
   const plan = planTrip(m, { stride: 1.9, stance: 0.71, cycle: 2.9, x: 0, stop: b.stop - 0.1, brake: 1.8, go: b.go + 0.3, ramp: 1.8 });
   const up = NECK + 0.2;
   const pose = brachioPose(m, plan, {
     bite: BITE, chew: CHEW, faces: [FACE, CALL], jaw: cryJaw(cries, 2),
     // 鳴くときに少し首を上げ、「ながーい くび」で高くのばし、枝のうしろから口を近づける。去るときは、枝の下を通れるように下げる
-    reach: track([[one.from - 0.5, 0], [one.cry + 0.5, 0.5], [one.cry + 2, 0.42], [up, 0.36], [BITE - 1.7, 1.24], [BITE - 0.9, 1.2], [BITE, 1], [BITE + 0.4, 0.86], [BITE + 0.75, 0.8], [CHEW[1], 0.74], [two.cry + 0.5, 0.98], [two.cry + 1.9, 0.9], [b.go + 1.9, -0.25]]),
-    open: track([[BITE - 0.95, 0], [BITE - 0.25, 1], [BITE, 0.05], [BITE + 0.15, 0]]),
+    reach: track([[one.from - 0.5, 0], [one.cry + 0.5, 0.5], [one.cry + 2, 0.42], [up, 0.36], [BITE - 1.9, 1.2], [BITE - 1.3, 1.14], [BITE - 0.6, 1.01], [BITE, 1], [BITE + 0.8, 0.94], [BITE + 1.6, 0.82], [CHEW[1], 0.74], [two.cry + 0.5, 0.98], [two.cry + 1.9, 0.9], [b.go + 1.9, -0.25]]),
+    open: track([[BITE - 1.1, 0], [BITE - 0.45, 1], [BITE - 0.08, 0.95], [BITE + 0.12, 0]]),
     look: (t) => 0.35 * ss(t, 1.5, b.stop - 0.5) + 0.35 * hold(t, one.from - 0.2, NECK + 0.6, 0.8, 1.2) - 0.25 * ss(t, NECK, BITE - 0.8) + 0.55 * ss(t, BITE + 0.95, BITE + 3) - 0.35 * ss(t, b.go - 0.5, b.go + 1.5),
   });
-  const chew = { bite: BITE, chew: CHEW, gone: CHEW[1] - 0.1, left: 0.12 }, tip = biteTip(m, pose, BITE);
+  const chew = { bite: BITE, chew: CHEW, gone: Math.min(CHEW[0] + 3.2, CHEW[1] - 0.3) }, tip = biteTip(m, pose, BITE);
   const land = [...plan.landings.hind, ...plan.landings.fore], jolt = (t) => 0.02 * thud(land, t, 5, 6);
   const camera = cut(
     // 1：木のあいだから、ゆっくり出てくる
@@ -156,8 +156,8 @@ function brachiosaurus(m, b) {
     ], { shake: 1.2 })],
     // 3：顔の高さから、葉をむしゃむしゃ
     [FACE, handheld([
-      { t: FACE, pos: [15.4, 10.0, 10.4], target: [8.0, 10.9, 0.1], fov: 17 },
-      { t: CALL, pos: [14.6, 10.1, 9.9], target: [7.75, 10.8, 0.25], fov: 12.5 },
+      { t: FACE, pos: [15.4, 10.0, 10.4], target: [tip[0] + 0.1, tip[1] - 0.05, tip[2]], fov: 11.5 },
+      { t: CALL, pos: [14.6, 10.1, 9.9], target: [tip[0] - 0.5, tip[1] - 0.15, tip[2] + 0.1], fov: 9 },
     ], { shake: 0.8 })],
     // 4：高く首を上げて鳴き、歩きだす
     [CALL, handheld([
@@ -173,7 +173,7 @@ function brachiosaurus(m, b) {
   return {
     seconds: b.seconds, cuts: [0, PAN, FACE, CALL, LEAVE], cutView: [{ trees: 84, logs: [] }, { trees: 30, front: [], logs: [] }, { trees: 30, front: [], logs: [] }, { trees: 50, front: [], logs: [] }, { trees: 60, front: [], logs: [] }], lane: [-22, 24],
     prints: plan.prints, pose, camera, apply: applyQuad, plan,
-    food: { trunk: [tip[0] + 1.5, tip[2] - 4.6], tip }, props: brachioBranch(m, pose, chew),
+    food: { trunk: [tip[0] + 2.9, tip[2] - 3.9], tip }, props: brachioBranch(m, pose, chew),
     sounds: { steps: footsteps(plan, 0.6, 0.7) },
   };
 }

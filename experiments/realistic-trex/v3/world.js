@@ -561,14 +561,17 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
         for (const roll of [0, 1.35]) list.push({ p: at(k), e: [1.45 + 0.35 * r(), yaw + turn, roll + 0.5 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(0.75 + 0.5 * r(), 0.5 * r()) });
       };
       const stem = (a, b, w) => ({ p: at((a + b) / 2), e: [Math.PI / 2 + Math.asin((y1 - my) / long), yaw, 0], s: [w, long * (b - a), w], c: [0.1, 0.07, 0.05, -0.9] });
-      const bough = [], sprig = [];
+      const TORN = 0.8, bough = [], sprig = [], sprigAt = [], crumbs = []; // TORN より先が、口でちぎれる
       for (let i = 0; i < 46; i++) twig(bough, 0.2 + 0.62 * (i / 46), (i % 2 ? 1 : -1) * (0.35 + 0.6 * r()), (0.8 + 0.5 * r()) * (1 - 0.5 * (i / 46)));
       // 口にくわえる葉は、横から見てもわかるように、いろいろな向きにたらす
-      for (let i = 0; i < 26; i++) {
-        const l = 0.36 + 0.24 * r();
-        sprig.push({ p: at(0.84 + 0.14 * r()), e: [1.5 + 1.1 * r(), yaw + 2.6 * (r() - 0.5), 2.8 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(1.25 + 0.6 * r(), 0.3 + 0.5 * r()) });
+      for (let i = 0; i < 30; i++) {
+        // q は、口でくわえる先のほうが 0、ちぎれる所が 1。先のほうは、顔にかぶらないように葉を小さくする
+        const q = 0.36 + 0.64 * r(), l = (0.34 + 0.22 * r()) * mix(0.5, 1.1, q);
+        sprigAt.push(q);
+        sprig.push({ p: at(mix(1, TORN, q)), e: [1.5 + 1.1 * r(), yaw + 2.6 * (r() - 0.5), 2.8 * (r() - 0.5)], s: [l * 0.62, l, l], c: green(1.25 + 0.6 * r(), 0.3 + 0.5 * r()) });
       }
-      group.userData.food = { bough, sprig, stems: [stem(0, 0.85, 0.045), stem(0.83, 0.99, 0.02)], root: [tx, y1, tz], tip: food.tip };
+      for (let i = 0; i < 9; i++) crumbs.push({ p: at(TORN), e: [0, 0, 0], s: [1e-4, 1e-4, 1e-4], c: green(1.3 + 0.5 * r(), 0.3 + 0.4 * r()) });
+      group.userData.food = { bough, sprig, sprigAt, sprigLong: long * (1 - TORN), crumbs, stems: [stem(0, TORN + 0.01, 0.045), stem(TORN, 1, 0.022)], root: [tx, y1, tz], tip: food.tip };
     }
     // いちばん奥：かすんだ緑のかべ
     if (!plain) for (const v of views) for (let i = 0; i < 26; i++) {
@@ -587,6 +590,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
       ["bough", "sprig"].forEach((k, i) => {
         eat[k] = [instanced(card, spray, eat[k], true, spray.uniforms.uAlpha.value), instanced(trunkG, stone(), [eat.stems[i]], true)];
       });
+      eat.crumbs = instanced(card, spray, eat.crumbs, false);
       for (const m of [...eat.bough, ...eat.sprig]) m.matrixAutoUpdate = false;
     }
     instanced(new THREE.PlaneGeometry(1, 1), leafMat(bushTexture(31), 0.5), bushes, false);

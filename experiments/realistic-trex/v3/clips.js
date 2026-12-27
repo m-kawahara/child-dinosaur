@@ -5,8 +5,8 @@ import { applyFly } from "./rig.js";
 import { applyQuad, clamp, footAt, handheld, hold, LEGS, mix, planWalk, ss, TAU, thud, track, walkBody } from "./motion.js";
 
 const add = (a = [], b = []) => [0, 1, 2].map((i) => (a[i] ?? 0) + (b[i] ?? 0));
-/** 口にくわえる葉の場所（頭の骨から見て） */
-const LIPS = [1.045, -0.234, -0.021];
+/** ブラキオサウルスが、1秒にかむ回数 */
+const CHEW_BEAT = 0.95;
 const feetAt = (m, plan, t, hind, fore) => Object.fromEntries(Object.keys(LEGS).map((leg) => [leg, footAt(m, plan, leg, t, LEGS[leg].hind ? hind : fore)]));
 
 // ============================================================
@@ -159,22 +159,25 @@ export function brachioPose(m, plan, { reach: reachAt, bite: BITE, chew: CHEW, o
     const w = walkBody(plan, t, { bob: 0.04, sway: 0.12, roll: 0.018, yaw: 0.03, sink: 0.03, length: 3.1, tailWave: 0.045 });
     const breath = Math.sin(TAU * 0.25 * t), calm = 1 - w.k;
     const reach = reachAt(t), open = openAt(t), look = lookAt(t);
-    const tug = track([[BITE, 0], [BITE + 0.27, 1], [BITE + 0.45, 0.25], [BITE + 0.75, 0]])(t);
-    const munch = hold(t, CHEW[0], CHEW[1], 0.3, 0.3), beat = TAU * 1.05 * (t - CHEW[0]);
+    // くわえる前に少し身を引き、口を開けたまま前へ出てくわえる。引っぱって、ちぎれたいきおいで少しのけぞる
+    const lunge = track([[BITE - 1.6, 0], [BITE - 0.85, -0.5], [BITE - 0.04, 0]])(t);
+    const tug = track([[BITE + 0.12, 0], [BITE + 0.5, 0.55], [BITE + TEAR, 1], [BITE + TEAR + 0.2, 1.3], [BITE + TEAR + 0.9, 0]])(t);
+    const strain = hold(t, BITE + 0.15, BITE + TEAR, 0.25, 0.08), nip = hold(t, BITE - 0.02, CHEW[0], 0.05, 0.4);
+    const munch = hold(t, CHEW[0], CHEW[1], 0.3, 0.3), beat = TAU * CHEW_BEAT * (t - CHEW[0]);
     const drift = (lag) => Math.sin(TAU * 0.13 * t - lag); // 長い首は、いつもゆっくりゆれる
     const nod = (lag) => thud(plan.landings.fore, t, 0.9, 1.7, 0.1 + lag);
     return {
       x: plan.rootX(t),
       pose: {
-        hips: { x: 0.12 * reach, y: w.hips.y - 0.15 + 0.012 * breath * calm, z: w.hips.z, pitch: w.hips.pitch + 0.012 * reach, yaw: w.hips.yaw, roll: w.hips.roll },
+        hips: { x: 0.12 * reach + lunge - 0.22 * tug, y: w.hips.y - 0.15 + 0.012 * breath * calm, z: w.hips.z, pitch: w.hips.pitch + 0.012 * reach, yaw: w.hips.yaw, roll: w.hips.roll },
         spine: [add(w.spine[0], [0.006 * reach, 0]), add(w.spine[1], [0.01 * reach, -0.02 * look])],
         neck: [
-          [-0.7 * w.pitch - 0.16 + 0.17 * reach - 0.02 * tug - 0.012 * nod(0) + 0.008 * drift(0), -0.4 * w.chestTurn - 0.06 * look + 0.02 * drift(1)],
-          [-0.09 + 0.1 * reach - 0.03 * tug - 0.014 * nod(0.12) + 0.008 * drift(0.6), -0.07 * look + 0.02 * drift(1.5)],
-          [-0.05 - 0.02 * reach - 0.03 * tug - 0.012 * nod(0.24) + 0.01 * drift(1.2), -0.09 * look + 0.02 * drift(2)],
+          [-0.7 * w.pitch - 0.16 + 0.17 * reach - 0.012 * tug - 0.012 * nod(0) + 0.008 * drift(0), -0.4 * w.chestTurn - 0.06 * look + 0.02 * drift(1)],
+          [-0.09 + 0.1 * reach - 0.02 * tug - 0.014 * nod(0.12) + 0.008 * drift(0.6), -0.07 * look + 0.02 * drift(1.5)],
+          [-0.05 - 0.02 * reach - 0.025 * tug - 0.012 * nod(0.24) + 0.01 * drift(1.2), -0.09 * look + 0.02 * drift(2)],
         ],
-        head: [0.12 + 0.2 * reach - 0.1 * tug + 0.02 * nod(0.3) + 0.02 * munch * Math.sin(beat - 0.6) + 0.1 * jaw(t), -0.16 * look + 0.1 * tug, 0.05 * look + 0.07 * tug * Math.sin(TAU * 5 * t)],
-        jaw: 0.34 * open + munch * 0.1 * (0.5 + 0.5 * Math.sin(beat)) + 0.36 * jaw(t), grind: munch * 0.05 * Math.cos(beat),
+        head: [0.12 + 0.2 * reach - 0.07 * tug + 0.02 * nod(0.3) + 0.02 * munch * Math.sin(beat - 0.6) + 0.1 * jaw(t), -0.16 * look + 0.1 * tug, 0.05 * look + 0.06 * strain * Math.sin(TAU * 1.7 * (t - BITE))],
+        jaw: 0.46 * open + 0.045 * nip + munch * 0.17 * (0.5 + 0.5 * Math.sin(beat)) + 0.36 * jaw(t), grind: munch * 0.05 * Math.cos(beat),
         tail: w.tail().map((r, i) => add(r, [0.008 * breath * calm + 0.008, 0.045 * calm * Math.sin(TAU * 0.13 * t - i * 0.5) + 0.015])),
         breath: calm * 0.01 * breath,
         feet: feetAt(m, plan, t, { lift: 0.32, heel: 0.45, flex: 0.35, narrow: 0.94 }, { lift: 0.3, heel: 0.35, flex: 0.65, narrow: 0.94 }),
@@ -191,53 +194,110 @@ const headAt = (m, pose, t) => {
   m.group.updateMatrixWorld(true);
   return m.bones.head.matrixWorld.clone();
 };
-/** 口にくわえる葉の場所（bite のときの、頭の骨から見た LIPS の場所） */
-export const biteTip = (m, pose, bite) => new THREE.Vector3(...LIPS).applyMatrix4(headAt(m, pose, bite)).toArray();
-/** 枝の動き：口でくわえて引くとたわみ、ちぎれるとはね返る。ちぎれた葉は口についてきて、かむたびに短くなる（gone 秒で left まで） */
-export function brachioBranch(m, pose, { bite: BITE, chew: CHEW, gone, left = 0.3 }) {
-  const M4 = () => new THREE.Matrix4(), TEAR = BITE + 0.29;
-  const about = ([x, y, z], q, k = 1) => M4().makeTranslation(x, y, z).multiply(M4().compose(new THREE.Vector3(), q, new THREE.Vector3(k, k, k))).multiply(M4().makeTranslation(-x, -y, -z));
-  const bend = (food, t) => {
-    const a = t < TEAR ? 0.13 * track([[BITE, 0], [TEAR, 1]])(t) : 0.13 * Math.exp(-2.2 * (t - TEAR)) * Math.cos(TAU * 1.25 * (t - TEAR));
-    // 引っぱられる向きは、幹から口への向きに直角
-    const [dx, dz] = [food.tip[0] - food.root[0], food.tip[2] - food.root[2]], d = Math.hypot(dx, dz);
-    return about(food.root, new THREE.Quaternion().setFromAxisAngle(food.pull ?? new THREE.Vector3(dz / d, 0, -dx / d), a + 0.012 * Math.sin(TAU * 0.3 * t)));
+/** くわえた葉をかむ場所（頭の骨から見て）。上あごと下あごのあいだの、おくのほう */
+const lips = (m) => new THREE.Vector3(...m.rest.jaw).lerp(new THREE.Vector3(...m.tail.head), 0.68).sub(new THREE.Vector3(...m.rest.head));
+const gripAt = (m, pose, t) => lips(m).applyMatrix4(headAt(m, pose, t));
+/** bite のときに、枝の先がある場所 */
+export const biteTip = (m, pose, bite) => gripAt(m, pose, bite).toArray();
+/** かみはじめてから、枝がちぎれるまでの秒数 */
+const TEAR = 0.8;
+/**
+ * 枝の動き。くわえると、枝は口に引かれてしなり、ちぎれると、はね返ってゆれる。
+ * ちぎれた小枝は口からたれさがり、かむたびに少しずつ口の中へ入っていく（gone 秒でなくなる）。葉も何まいか、ひらひら落ちる
+ */
+export function brachioBranch(m, pose, { bite: BITE, chew: CHEW, gone }) {
+  const V = (...p) => new THREE.Vector3(...p), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4(), ONE = V(1, 1, 1), tear = BITE + TEAR;
+  /** from を中心に回して、to へ動かす */
+  const carry = (from, to, q, k = 1) => M4().compose(to, q, V(k, k, k)).multiply(M4().makeTranslation(-from.x, -from.y, -from.z));
+  let S;
+  const setup = (food) => {
+    const root = V(...food.root), tip = V(...food.tip), rest = tip.clone().sub(root), out = rest.clone().negate().normalize();
+    /** くわえているあいだの、枝の向きとのび（根もとと口をむすぶ） */
+    const pulled = (t) => {
+      const now = gripAt(m, pose, t).sub(root);
+      return { q: Q().setFromUnitVectors(rest.clone().normalize(), now.clone().normalize()), k: now.length() / rest.length() };
+    };
+    const snap = pulled(tear), axis = V(snap.q.x, snap.q.y, snap.q.z).normalize(), angle = 2 * Math.acos(clamp(snap.q.w, -1, 1));
+    // 小枝の向きは、頭から見て、ちぎれたときの向きから、前へたれさがる向きへ
+    const head = Q().setFromRotationMatrix(headAt(m, pose, tear)), held = out.clone().applyQuaternion(snap.q).applyQuaternion(head.clone().invert());
+    const droop = Q().setFromUnitVectors(held, V(0.62, -0.72, 0.3).normalize()), turn = head.clone().invert().multiply(snap.q);
+    const first = (x) => Array.from({ length: x.count }, (_, i) => { const a = M4(); x.getMatrixAt(i, a); return a; });
+    return { root, tip, out, pulled, snap, axis, angle, droop, turn, torn: carry(root, root, snap.q, snap.k).multiply(M4().makeTranslation(...tip.clone().addScaledVector(out, food.sprigLong))), leaves: first(food.sprig[0]), stem: first(food.sprig[1])[0] };
   };
-  let grip;
+  const beats = (t) => (t - CHEW[0]) * CHEW_BEAT;
+  /** 口に入った割合。口をとじるたびに、一口ずつ進む */
+  const eaten = (t) => {
+    const b = Math.max(beats(t), 0), n = Math.max(Math.round(beats(gone)), 1);
+    return Math.min((Math.floor(b) + ss(b % 1, 0.3, 0.8)) / n, 1);
+  };
   return (food, t) => {
-    for (const x of food.bough) x.matrix.copy(bend(food, t));
-    if (!grip) {
-      grip = headAt(m, pose, BITE).invert().multiply(bend(food, BITE));
-      headAt(m, pose, t);
+    S ??= setup(food);
+    const late = t - tear, idle = 0.012 * Math.sin(TAU * 0.3 * t) * (1 - ss(t, BITE - 0.8, BITE) + ss(t, tear + 1, tear + 3));
+    const sway = Q().setFromAxisAngle(V(S.out.z, 0, -S.out.x).normalize(), idle);
+    let bough;
+    if (t < BITE) bough = carry(S.root, S.root, sway);
+    else if (late < 0) { const { q, k } = S.pulled(t); bough = carry(S.root, S.root, q, k); }
+    else {
+      const back = Math.exp(-1.9 * late) * Math.cos(TAU * 1.5 * late);
+      bough = carry(S.root, S.root, Q().setFromAxisAngle(S.axis, S.angle * back).multiply(sway), 1 + (S.snap.k - 1) * Math.exp(-14 * late));
     }
-    const eaten = track([[CHEW[0], 1], [gone, left]])(t);
-    const s = t < BITE ? bend(food, t) : headAt(m, pose, t).multiply(grip).multiply(about(food.tip, new THREE.Quaternion(), eaten));
-    for (const x of food.sprig) x.matrix.copy(s);
+    for (const x of food.bough) x.matrix.copy(bough);
+    // ---- 小枝 ----
+    const e = eaten(t), L = food.sprigLong;
+    let sprig = bough;
+    if (late >= 0) {
+      const head = headAt(m, pose, t), grip = lips(m).applyMatrix4(head), hq = Q().setFromRotationMatrix(head);
+      const fall = 1 - Math.exp(-4.5 * late) * Math.cos(TAU * 1.1 * late), shake = 0.05 * hold(t, CHEW[0], gone, 0.3, 0.3) * Math.sin(TAU * beats(t));
+      const q = hq.multiply(Q().setFromAxisAngle(V(0, 0, 1), shake)).multiply(Q().slerpQuaternions(Q(), S.droop, clamp(fall, 0, 1))).multiply(S.turn);
+      sprig = carry(S.tip, grip, q, S.snap.k);
+    }
+    for (const x of food.sprig) x.matrix.copy(sprig);
+    const [leaves, stem] = food.sprig, A = M4(), p = V(), r = Q(), s = V();
+    S.leaves.forEach((a, i) => {
+      a.decompose(p, r, s);
+      const left = food.sprigAt[i] - e * 1.05; // 口から出ている長さ。口に入った葉は消す
+      leaves.setMatrixAt(i, A.compose(p.addScaledVector(S.out, -e * 1.05 * L), r, s.multiplyScalar(e > 0 ? Math.max(ss(left, -0.02, 0.2), 1e-4) : 1)));
+    });
+    S.stem.decompose(p, r, s);
+    s.y *= Math.max(1 - e, 1e-4);
+    stem.setMatrixAt(0, A.compose(p.copy(S.tip).addScaledVector(S.out, (L * (1 - e)) / 2), r, e < 1 ? s : s.multiplyScalar(1e-4)));
+    leaves.instanceMatrix.needsUpdate = stem.instanceMatrix.needsUpdate = true;
+    // ---- ちぎれたときに落ちる葉 ----
+    const from = V().setFromMatrixPosition(S.torn);
+    for (let i = 0; i < food.crumbs.count; i++) {
+      const u = late - 0.05 * i, a = i * 2.4, w = 0.5 + 0.09 * (i % 4);
+      p.set(0.22 * Math.sin(a) * (1 - Math.exp(-3 * u)) + 0.13 * Math.sin(TAU * w * u + a), -(0.75 + 0.1 * (i % 3)) * (u + (Math.exp(-2.5 * u) - 1) / 2.5), 0.22 * Math.cos(a) * (1 - Math.exp(-3 * u))).add(from);
+      r.setFromEuler(new THREE.Euler(1.2 + 0.7 * Math.sin(TAU * w * u + a + 1), a + 1.3 * u, 0.6 * Math.cos(TAU * w * u + a)));
+      food.crumbs.setMatrixAt(i, A.compose(p, r, u > 0 && u < 9 ? ONE.clone().multiplyScalar(0.13 + 0.03 * (i % 3)) : V(1e-4, 1e-4, 1e-4)));
+    }
+    food.crumbs.instanceMatrix.needsUpdate = true;
+    headAt(m, pose, t); // 調べるために動かした体を、いまのポーズにもどす
   };
 }
 
 /** 動きの試し映像：ゆっくり歩いてきて止まり、首をのばして高い枝の葉を食べる */
 function brachiosaurus(m) {
   const plan = planWalk(m, { stride: 1.9, stance: 0.71, cycle: 3.0, slow: 2.6, stop: 4.2, x: 0, end: 0.2 });
-  const BITE = 6.35, CHEW = [7.3, 11];
+  const BITE = 6.35, CHEW = [8.0, 12];
   const pose = brachioPose(m, plan, {
     bite: BITE, chew: CHEW,
     // 歩きながら先に首を高く上げておき、枝のうしろから口を近づける（枝の中を通らないように）
-    reach: track([[1.6, 0], [4.3, 1.22], [5.5, 1.2], [BITE, 1], [6.75, 0.86], [7.1, 0.8], [11, 0.74]]),
-    open: track([[5.4, 0], [6.1, 1], [BITE, 0.05], [6.5, 0]]),
-    look: (t) => 0.4 * ss(t, 1, 3.8) - 0.3 * ss(t, 3.6, 5.2) + 0.55 * ss(t, 7.3, 9.4),
+    reach: track([[1.6, 0], [4.3, 1.22], [5.2, 1.16], [BITE - 0.6, 1.01], [BITE, 1], [BITE + 0.8, 0.94], [BITE + 1.6, 0.82], [11, 0.74]]),
+    open: track([[BITE - 1.1, 0], [BITE - 0.45, 1], [BITE - 0.08, 0.95], [BITE + 0.12, 0]]),
+    look: (t) => 0.4 * ss(t, 1, 3.8) - 0.3 * ss(t, 3.6, 5.2) + 0.55 * ss(t, 8, 10),
   });
   const land = [...plan.landings.hind, ...plan.landings.fore];
   const walk = handheld([
     { t: 0, pos: [20.5, 1.5, 19.5], target: [-0.6, 5.6, 0], fov: 33 },
     { t: 5.1, pos: [20.0, 1.6, 18.4], target: [2.6, 6.2, 0], fov: 33 },
   ], { shake: 1.5, jolt: (t) => 0.02 * thud(land, t, 5, 6) });
+  const tip = biteTip(m, pose, BITE);
   // 食べるところは、顔の高さから大きく写す
   const face = handheld([
     { t: 5.1, pos: [15.2, 10.0, 10.2], target: [8.2, 10.75, 0.1], fov: 19 },
     { t: 10.5, pos: [14.6, 10.1, 9.9], target: [8.0, 10.75, 0.25], fov: 14.5 },
   ], { shake: 0.8 });
-  return { seconds: 10.5, cuts: [0, 5.1], prints: plan.prints, pose, camera: (t) => (t < 5.1 ? walk : face)(t), apply: applyQuad, plan, food: { trunk: [11.1, -1.3], tip: [8.42, 11.12, 0.2], pull: new THREE.Vector3(0, 0, 1) }, props: brachioBranch(m, pose, { bite: BITE, chew: CHEW, gone: 10.3 }) };
+  return { seconds: 12, cuts: [0, 5.1], prints: plan.prints, pose, camera: (t) => (t < 5.1 ? walk : face)(t), apply: applyQuad, plan, food: { trunk: [tip[0] + 2.9, tip[2] - 3.9], tip }, props: brachioBranch(m, pose, { bite: BITE, chew: CHEW, gone: 11.2 }) };
 }
 
 // ============================================================
