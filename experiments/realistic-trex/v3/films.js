@@ -50,8 +50,8 @@ function trex(m, b) {
     ], { jolt })],
     // 2：大きな口と、するどい歯
     [FACE, handheld([
-      { t: FACE, pos: [11.6, 2.9, 7.4], target: [4.35, 3.35, 0.35], fov: 13.5 },
-      { t: KING, pos: [10.9, 2.7, 7.9], target: [4.55, 3.3, 0.4], fov: 10.5 },
+      { t: FACE, pos: [11.6, 2.9, 7.4], target: [4.6, 3.2, 0.35], fov: 18 },
+      { t: KING, pos: [10.9, 2.7, 7.9], target: [4.8, 3.15, 0.4], fov: 14.5 },
     ], { shake: 0.6, aperture: 0.05 })],
     // 3：足もとから見上げる、王さまのすがた。もういちど、ほえる
     [KING, handheld([
@@ -70,7 +70,7 @@ function trex(m, b) {
     prints: steps.filter((s) => s.x > -14).map((s) => [s.x + restBall(m, s.tag)[0], s.tag === "R" ? 0.42 : -0.42]),
     pose: (t) => {
       const p = pose(m, t);
-      return { ...p, ...(t >= FACE && t < KING ? { focus: [p.x + 3.8, 3.3, 0.2], radius: 2.8 } : { focus: [p.x - 0.8, 1.9, 0], radius: 7.8 }) };
+      return { ...p, ...(t >= FACE && t < KING ? { focus: [p.x + 4.1, 3.2, 0.2], radius: 3.1 } : { focus: [p.x - 0.8, 1.9, 0], radius: 7.8 }) };
     },
     camera, apply: applyPose, steps: land, rootX,
     sounds: { steps: [[land, 0.85]], roars: cries },

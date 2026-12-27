@@ -105,7 +105,7 @@ export function trexMotion({ walk: WALK, roars, look: lookAt, gape = () => 0, fr
     for (const [tag, off, side] of [["R", 0, 1], ["L", 0.5, -1]]) {
       const f = footPath((((ph + off) % 1) + 1) % 1), [bx, by] = restBall(trex, tag);
       let { toe } = f;
-      if (by + f.dy + 0.57 * Math.sin(toe - 0.17) < 0.04) toe = 0.17 + Math.asin(Math.max(-1, (0.04 - by - f.dy) / 0.57)); // 指先が地面にもぐらないように
+      if (by + f.dy + 0.71 * Math.sin(toe - 0.17) < 0.04) toe = 0.17 + Math.asin(Math.max(-1, (0.04 - by - f.dy) / 0.71)); // 指先が地面にもぐらないように
       legs[tag] = { ball: [bx + f.dx - side * 0.4 * Math.sin(yaw), by + f.dy], met: f.met, toe, side: swayZ / 2.9 - roll, yaw: -yaw };
     }
 

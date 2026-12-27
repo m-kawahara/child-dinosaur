@@ -1,6 +1,6 @@
 // リアルなティラノサウルス v3 の形・色・骨。
-// 骨格の比率（全長およそ 12 m、腰の高さ 3 m、頭骨 1.4 m）に、筋肉の束と皮ふのしわを重ねて作る。
-// 色・眉と背中のこぶ・横顔は "Tyrannosaurus Rex colored"（myfavoritedinosaur.com and LadyofHats、CC BY 3.0）をもとに、作り変えたもの。
+// 骨格の比率（全長およそ 12 m、腰の高さ 3 m、頭骨 1.4 m）をもとに、頭を大きく、しっぽを短く、足と腕を太く長くして（全長およそ 11 m）、筋肉の束と皮ふのしわを重ねて作る。
+// 全身の形・色・眉と背中のこぶは "Tyrannosaurus Rex colored"（myfavoritedinosaur.com and LadyofHats、CC BY 3.0）をもとに、作り変えたもの。
 // https://commons.wikimedia.org/wiki/File:Tyrannosaurus_Rex_colored.png （動画の概要欄にもクレジットを書く。README を参照）
 // 座標: x が前（頭の向き）、y が上、z が右。地面が y=0。単位はメートル。
 import { boxDist, clamp, mix, norm3, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
@@ -12,30 +12,40 @@ const flatCone = (px, py, pz, a, b, r1, r2, zs) => sdRoundCone(px, py, a[2] + (p
 // ============================================================
 // 胴・首・しっぽ：横から見た上と下の輪郭と、横幅
 // ============================================================
+/**
+ * しっぽの形：骨格どおりのまっすぐな長いしっぽを、短くして、先を S の字に持ち上げる。
+ * 骨格の座標 [x, y] → 作り変えたあとの座標（腰より前はそのまま）
+ */
+const TAIL_FROM = -0.6;
+const tailShape = ([x, y]) => {
+  if (x >= TAIL_FROM) return [x, y];
+  const t = (TAIL_FROM - x) / 6.6;
+  return [TAIL_FROM - 6.6 * 0.8 * t, y - 0.16 * Math.sin(Math.PI * Math.min(t / 0.55, 1)) + 1.15 * smoothstep(0.35, 1.05, t)];
+};
 const BODY = bodyLoft([
   // 上の輪郭 x,y   下の輪郭 x,y    横幅   太い高さ 上 下
   [-7.2, 2.86, -7.2, 2.82, 0.016, 0.5, 2, 2],
-  [-6.7, 2.875, -6.7, 2.775, 0.042, 0.5, 2, 2],
-  [-6.0, 2.905, -6.0, 2.715, 0.076, 0.5, 1.95, 2],
-  [-5.0, 2.98, -5.0, 2.66, 0.125, 0.5, 1.9, 2],
-  [-4.0, 3.09, -4.0, 2.62, 0.185, 0.5, 1.9, 2],
-  [-3.0, 3.245, -3.0, 2.575, 0.265, 0.48, 1.9, 2.05],
-  [-2.1, 3.41, -2.1, 2.5, 0.36, 0.47, 1.95, 2.1],
-  [-1.3, 3.555, -1.3, 2.36, 0.445, 0.46, 2, 2.1],
-  [-0.6, 3.65, -0.6, 2.27, 0.5, 0.46, 2.05, 2.1],
-  [0.0, 3.69, 0.0, 2.1, 0.555, 0.46, 2.1, 2.1],
-  [0.6, 3.695, 0.6, 1.94, 0.655, 0.45, 2.1, 2.15],
-  [1.1, 3.66, 1.12, 1.82, 0.735, 0.45, 2.1, 2.15],
-  [1.5, 3.62, 1.6, 1.79, 0.745, 0.46, 2.1, 2.15],
-  [1.83, 3.585, 2.05, 1.92, 0.69, 0.47, 2.1, 2.1],
-  [2.13, 3.585, 2.48, 2.16, 0.6, 0.48, 2.1, 2.0],
-  [2.42, 3.66, 2.82, 2.49, 0.51, 0.5, 2.1, 1.95],
-  [2.68, 3.8, 3.07, 2.8, 0.445, 0.5, 2.1, 1.95],
-  [2.9, 3.97, 3.27, 3.03, 0.41, 0.5, 2.15, 1.95],
-  [3.1, 4.1, 3.44, 3.22, 0.39, 0.5, 2.2, 2.0],
-  [3.3, 4.16, 3.6, 3.4, 0.36, 0.5, 2.2, 2.0],
-]);
-const BOX_BODY = [-7.25, 1.65, -0.95, 3.75, 4.3, 0.95];
+  [-6.7, 2.885, -6.7, 2.765, 0.05, 0.5, 2, 2],
+  [-6.0, 2.93, -6.0, 2.69, 0.095, 0.5, 1.95, 2],
+  [-5.0, 3.02, -5.0, 2.61, 0.165, 0.5, 1.9, 2],
+  [-4.0, 3.15, -4.0, 2.54, 0.25, 0.5, 1.9, 2],
+  [-3.0, 3.31, -3.0, 2.47, 0.35, 0.48, 1.9, 2.05],
+  [-2.1, 3.47, -2.1, 2.4, 0.45, 0.47, 1.95, 2.1],
+  [-1.3, 3.6, -1.3, 2.31, 0.52, 0.46, 2, 2.1],
+  [-0.6, 3.7, -0.6, 2.24, 0.55, 0.46, 2.05, 2.1],
+  [0.0, 3.74, 0.0, 2.16, 0.57, 0.46, 2.1, 2.1],
+  [0.6, 3.71, 0.6, 2.06, 0.62, 0.45, 2.1, 2.15],
+  [1.1, 3.62, 1.12, 1.93, 0.68, 0.45, 2.1, 2.15],
+  [1.5, 3.54, 1.6, 1.83, 0.7, 0.46, 2.1, 2.15],
+  [1.83, 3.49, 2.07, 1.87, 0.67, 0.47, 2.1, 2.1],
+  [2.13, 3.48, 2.52, 2.08, 0.59, 0.48, 2.1, 2.0],
+  [2.42, 3.55, 2.88, 2.38, 0.5, 0.5, 2.1, 1.95],
+  [2.68, 3.68, 3.14, 2.66, 0.45, 0.5, 2.1, 1.95],
+  [2.92, 3.83, 3.35, 2.87, 0.43, 0.5, 2.15, 1.95],
+  [3.14, 3.94, 3.53, 3.03, 0.42, 0.5, 2.2, 2.0],
+  [3.36, 3.99, 3.7, 3.18, 0.4, 0.5, 2.2, 2.0],
+].map(([xt, yt, xb, yb, ...rest]) => [...tailShape([xt, yt]), ...tailShape([xb, yb]), ...rest]));
+const BOX_BODY = [-5.95, 1.65, -0.95, 3.85, 4.3, 0.95];
 
 function sdBody(px, py, pz, az) {
   const far = boxDist(px, py, pz, BOX_BODY);
@@ -44,16 +54,16 @@ function sdBody(px, py, pz, az) {
   if (d > 0.5) return d;
   if (px > -2.6) {
     // しっぽの付け根から太ももへ入る、いちばん大きな筋肉（尾大腿筋）
-    if (px < 0.7) d = smin(d, sdMuscle(px, py, az, [-2.5, 2.92, 0.17], [0.15, 2.72, 0.36], 0.33, 0.2), 0.22);
+    if (px < 0.7) d = smin(d, sdMuscle(px, py, az, [-2.1, 2.8, 0.2], [0.15, 2.76, 0.38], 0.36, 0.22), 0.22);
     // 腰の骨（腸骨）の上のふち
     if (px < 1.2) d = smin(d, sdMuscle(px, py, az, [-0.95, 3.42, 0.24], [0.95, 3.46, 0.3], 0.13, 0.12), 0.12);
     if (px > 0.4) {
       // 肩甲骨とその上の筋肉、胸の筋肉、のど、首の筋肉（上の太い束・横の束）
       d = smin(d, sdMuscle(px, py, az, [1.35, 3.18, 0.6], [2.5, 2.42, 0.47], 0.17, 0.1), 0.12);
       d = smin(d, sdEllipsoid(px, py, az, [2.24, 2.5, 0.36], [0.36, 0.38, 0.2]), 0.22);
-      d = smin(d, sdMuscle(px, py, az, [1.75, 3.33, 0.2], [3.42, 4.05, 0.22], 0.25, 0.17), 0.14);
-      d = smin(d, sdMuscle(px, py, az, [2.1, 2.95, 0.42], [3.3, 3.6, 0.31], 0.17, 0.12), 0.1);
-      d = smin(d, sdMuscle(px, py, pz, [2.55, 2.56, 0], [3.62, 3.42, 0], 0.17, 0.15), 0.14);
+      d = smin(d, sdMuscle(px, py, az, [1.75, 3.22, 0.2], [3.46, 3.8, 0.24], 0.27, 0.2), 0.14);
+      d = smin(d, sdMuscle(px, py, az, [2.1, 2.87, 0.42], [3.4, 3.42, 0.33], 0.19, 0.14), 0.1);
+      d = smin(d, sdMuscle(px, py, pz, [2.6, 2.46, 0], [3.7, 3.2, 0], 0.17, 0.17), 0.14);
     }
   }
   return d;
@@ -62,16 +72,19 @@ function sdBody(px, py, pz, az) {
 // ============================================================
 // 頭：頭骨の断面をつなぐ。u が後ろ→鼻先、v が上（v = 0 が上のくちびるの線）
 // ============================================================
-/** scale は、骨格の比率より少し大きくした頭（迫力を出す）。u, v と頭の座標の z は、大きくする前の長さ */
-const HEAD = { o: [3.22, 3.76], tilt: -0.14, scale: 1.14 };
-const HK = HEAD.scale;
+/**
+ * 頭は、骨格の比率より大きく長くする（迫力を出す）。long は前後、big は上下と左右の倍率。
+ * u, v と頭の座標の z は、大きくする前の長さ
+ */
+const HEAD = { o: [3.36, 3.5], tilt: -0.1, long: 1.45, big: 1.42 };
+const HU = HEAD.long, HK = HEAD.big;
 const HC = Math.cos(HEAD.tilt), HS = Math.sin(HEAD.tilt);
 /** 体の座標 → 頭の座標 */
 const toHead = (px, py) => {
-  const x = (px - HEAD.o[0]) / HK, y = (py - HEAD.o[1]) / HK;
-  return [x * HC + y * HS, -x * HS + y * HC];
+  const x = px - HEAD.o[0], y = py - HEAD.o[1];
+  return [(x * HC + y * HS) / HU, (-x * HS + y * HC) / HK];
 };
-const fromHead = (u, v, z = 0) => [HEAD.o[0] + (u * HC - v * HS) * HK, HEAD.o[1] + (u * HS + v * HC) * HK, z * HK];
+const fromHead = (u, v, z = 0) => [HEAD.o[0] + u * HU * HC - v * HK * HS, HEAD.o[1] + u * HU * HS + v * HK * HC, z * HK];
 const dirFromHead = ([u, v, z]) => [u * HC - v * HS, u * HS + v * HC, z];
 
 /** 下あごは、口を少し開けた形で作る（付け根 JOINT のまわりに GAPE だけ下げる） */
@@ -109,7 +122,7 @@ const UPPER_ROWS = [
 /** 下あごの深さ：くちびるより下の点を、下へのばす */
 const deepen = (rows, k) => rows.map(([u, pts]) => [u, pts.map(([z, v]) => [z, v < -0.05 ? -0.05 + (v + 0.05) * k : v])]);
 /** 鼻すじの高さ：前のほうほど低くして、まるい鼻ではなく、するどい横顔にする */
-const taper = (rows) => rows.map(([u, pts]) => [u, pts.map(([z, v]) => [z, v > 0.1 ? 0.1 + (v - 0.1) * (1 - 0.1 * smoothstep(0.65, 1.1, u)) : v])]);
+const taper = (rows) => rows.map(([u, pts]) => [u, pts.map(([z, v]) => [z, v > 0.1 ? 0.1 + (v - 0.1) * (1 - 0.05 * smoothstep(0.65, 1.1, u)) : v])]);
 
 // 下あご。点は [0 口の底, 1 歯ぐきの内, 2 くちびるの上, 3 くちびるの外, 4 横の上, 5 横の下, 6 下のかど, 7 あごの下]
 const LOWER_ROWS = [
@@ -134,7 +147,7 @@ const narrow = (rows) => rows.map(([u, pts]) => {
   return [u, pts.map(([z, v], i) => [z * (1 - k * [0, 0.1, 0.13, 0.1, 0.03, 0, 0, 0, 0][i]), v])];
 });
 const UPPER = outlineLoft(narrow(taper(UPPER_ROWS)), (p) => (p[0][1] + p[6][1]) / 2);
-const LOWER = outlineLoft(deepen(LOWER_ROWS, 1.24), (p) => (p[0][1] + p[7][1]) / 2);
+const LOWER = outlineLoft(deepen(LOWER_ROWS, 1.3), (p) => (p[0][1] + p[7][1]) / 2);
 
 /**
  * 歯の並ぶ線：くちびるのふちから inset だけ内側。口の先のまん中から、U の字に後ろへ回る。
@@ -200,7 +213,7 @@ const EYE_UP = (() => {
 })();
 /** 目を中心にした座標 [左右, 上下, 外向き] */
 const eyeLocal = (u, v, az) => {
-  const x = u - EYE.c[0], y = v - EYE.c[1], z = az - EYE.c[2];
+  const x = ((u - EYE.c[0]) * HU) / HK, y = v - EYE.c[1], z = az - EYE.c[2]; // 目の玉はまるいまま
   const { side, up } = EYE_UP;
   return [x * side[0] + y * side[1] + z * side[2], x * up[0] + y * up[1] + z * up[2], x * EYE.axis[0] + y * EYE.axis[1] + z * EYE.axis[2]];
 };
@@ -214,7 +227,7 @@ const eyeSlit = (ex, ey) => {
 /** 眉の上にならぶ、角のようなこぶ [u, v, z, 半径] */
 const BROW_KNOBS = [[0.8, 0.442, 0.14, 0.018], [0.745, 0.465, 0.162, 0.022], [0.675, 0.494, 0.19, 0.029], [0.595, 0.516, 0.22, 0.025], [0.525, 0.522, 0.246, 0.031], [0.45, 0.518, 0.276, 0.024], [0.39, 0.505, 0.294, 0.026], [0.335, 0.485, 0.306, 0.018]];
 const NOSTRIL = [1.292, 0.222, 0.113];
-const BOX_HEAD = [2.92, 2.88, -0.6, 4.97, 4.55, 0.6];
+const BOX_HEAD = [2.95, 1.98, -0.74, 5.6, 4.62, 0.74];
 
 function sdHeadLocal(u, v, pz, az) {
   // ---- 上の頭 ----
@@ -293,16 +306,19 @@ const sdHead = (px, py, pz, az) => {
 // 足
 // ============================================================
 const HIP = [0.02, 2.95, 0.4];
-const KNEE = [0.72, 1.87, 0.55];
-const ANKLE = [0.19, 0.79, 0.45];
+/** ひざを前へ、足首を後ろへずらして、ばねのように曲がった足にする量（高さごと） */
+const legBend = (y) => 0.2 * smoothstep(2.9, 1.9, y) - 0.38 * smoothstep(1.8, 0.8, y) + 0.18 * smoothstep(0.75, 0.2, y);
+const KNEE0 = [0.72, 1.87, 0.55], ANKLE0 = [0.19, 0.79, 0.45]; // ずらす前
+const KNEE = [KNEE0[0] + legBend(KNEE0[1]), KNEE0[1], KNEE0[2]];
+const ANKLE = [ANKLE0[0] + legBend(ANKLE0[1]), ANKLE0[1], ANKLE0[2]];
 const BALL = [0.4, 0.17, 0.42];
 const along = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
 /** 指：[付け根, 骨の長さの並び, 向き（角度）, 太さ] */
 const TOES = [
-  { ang: 0.03, lens: [0.23, 0.18, 0.13], r: 0.098, dz: 0 },
-  { ang: -0.5, lens: [0.18, 0.15], r: 0.09, dz: -0.075 },
-  { ang: 0.5, lens: [0.15, 0.12, 0.09], r: 0.086, dz: 0.075 },
+  { ang: 0.03, lens: [0.29, 0.23, 0.17], r: 0.122, dz: 0 },
+  { ang: -0.5, lens: [0.23, 0.2], r: 0.112, dz: -0.09 },
+  { ang: 0.5, lens: [0.19, 0.16, 0.12], r: 0.108, dz: 0.09 },
 ].map(({ ang, lens, r, dz }) => {
   const dir = [Math.cos(ang), 0, Math.sin(ang)];
   const pts = [[BALL[0] + 0.02, 0.135, BALL[2] + dz]];
@@ -314,25 +330,26 @@ const TOES = [
   }
   return { dir, pts, r };
 });
-const BOX_LEG = [-1.15, -0.02, 0.0, 1.32, 3.65, 1.05];
+const BOX_LEG = [-1.25, -0.02, 0.0, 1.62, 3.7, 1.12];
 
-function sdLeg(px, py, az) {
-  const far = boxDist(px, py, az, BOX_LEG);
+function sdLeg(x, py, az) {
+  const far = boxDist(x, py, az, BOX_LEG);
   if (far > 0.5) return far;
+  const px = x - legBend(py);
   let d = 9;
   if (py > 1.2) {
     // 太もも：腰から広がる大きな外側の筋肉、前の束、後ろの束（ひざのうしろへ入る）
-    d = flatCone(px, py, az, [0.02, 2.92, 0.5], [0.64, 1.98, 0.5], 0.6, 0.3, 0.6);
-    d = smin(d, sdEllipsoid(px, py, az, [0.2, 2.62, 0.64], [0.46, 0.6, 0.22]), 0.12);
+    d = flatCone(px, py, az, [0.02, 2.92, 0.5], [0.64, 1.98, 0.52], 0.7, 0.36, 0.62);
+    d = smin(d, sdEllipsoid(px, py, az, [0.2, 2.62, 0.66], [0.54, 0.66, 0.25]), 0.12);
     d = smin(d, sdMuscle(px, py, az, [0.38, 3.45, 0.52], [0.93, 1.82, 0.57], 0.3, 0.23), 0.045);
     d = smin(d, sdMuscle(px, py, az, [-0.78, 3.25, 0.46], [0.4, 1.6, 0.55], 0.31, 0.22), 0.05);
     d = smin(d, sdMuscle(px, py, az, [-0.66, 2.88, 0.34], [0.36, 1.85, 0.45], 0.27, 0.2), 0.12);
     // ひざ
-    d = smin(d, sdEllipsoid(px, py, az, [KNEE[0] + 0.1, KNEE[1] - 0.02, 0.555], [0.155, 0.21, 0.16]), 0.08);
+    d = smin(d, sdEllipsoid(px, py, az, [KNEE0[0] + 0.1, KNEE0[1] - 0.02, 0.555], [0.155, 0.21, 0.16]), 0.08);
   }
   if (py < 2.2) {
     // すね：骨のすじ、ふくらはぎ（外と内）、前の筋肉、アキレスけん
-    const [K, A, B2] = [KNEE, ANKLE, BALL];
+    const [K, A, B2] = [KNEE0, ANKLE0, BALL];
     d = smin(d, sdRoundCone(px, py, az, [K[0] - 0.02, K[1] - 0.05, K[2] - 0.01], [A[0] + 0.02, A[1] + 0.03, A[2]], 0.19, 0.105), 0.08);
     d = smin(d, sdMuscle(px, py, az, [0.5, 2.06, K[2] + 0.06], [0.17, 0.95, A[2] + 0.02], 0.205, 0.15), 0.05);
     d = smin(d, sdMuscle(px, py, az, [0.48, 2.0, K[2] - 0.09], [0.18, 1.0, A[2] - 0.03], 0.185, 0.13), 0.05);
@@ -341,7 +358,7 @@ function sdLeg(px, py, az) {
     // 足首、足の甲（3本の骨が並ぶ）、後ろのけん
     d = smin(d, sdEllipsoid(px, py, az, [A[0], A[1], A[2]], [0.13, 0.13, 0.145]), 0.06);
     d = smin(d, sdEllipsoid(px, py, az, [0.072, 0.76, A[2]], [0.062, 0.095, 0.075]), 0.05);
-    d = smin(d, sdRoundCone(px, py, az, [0.2, 0.74, A[2]], [0.385, 0.24, B2[2]], 0.112, 0.118), 0.05);
+    d = smin(d, sdRoundCone(px, py, az, [0.2, 0.74, A[2]], [0.385, 0.24, B2[2]], 0.12, 0.145), 0.05);
     d = smin(d, sdRoundCone(px, py, az, [0.215, 0.7, A[2] - 0.062], [0.385, 0.22, B2[2] - 0.076], 0.07, 0.09), 0.035);
     d = smin(d, sdRoundCone(px, py, az, [0.215, 0.7, A[2] + 0.062], [0.385, 0.22, B2[2] + 0.076], 0.07, 0.09), 0.035);
     d = smin(d, sdRoundCone(px, py, az, [0.08, 0.72, A[2]], [0.29, 0.17, B2[2]], 0.048, 0.064), 0.05);
@@ -353,9 +370,9 @@ function sdLeg(px, py, az) {
       for (let i = 0; i < pts.length - 1; i++) {
         const t = i / (pts.length - 1);
         const a = pts[i], b = pts[i + 1];
-        d = smin(d, sdRoundCone(px, py, az, a, b, mix(r, r * 0.72, t), mix(r, r * 0.72, t + 1 / (pts.length - 1))), 0.03);
+        d = smin(d, sdRoundCone(px, py, az, a, b, mix(r, r * 0.6, t), mix(r, r * 0.6, t + 1 / (pts.length - 1))), 0.03);
         const m = along(a, b, 0.55);
-        d = smin(d, sdEllipsoid(px, py, az, [m[0], Math.max(m[1] - 0.03, 0.045), m[2]], [0.085, 0.055, r * 0.92]), 0.025);
+        d = smin(d, sdEllipsoid(px, py, az, [m[0], Math.max(m[1] - 0.03, 0.045), m[2]], [0.095, 0.055, r * 0.9 * (1 - 0.35 * t)]), 0.025);
       }
     }
     d = smin(d, sdRoundCone(px, py, az, [0.29, 0.44, BALL[2] - 0.1], [0.25, 0.3, BALL[2] - 0.15], 0.045, 0.034), 0.03);
@@ -367,7 +384,7 @@ function sdLeg(px, py, az) {
 const clawPoints = (tip, dir, len, r, drop) =>
   [0, 0.35, 0.7, 1].map((t) => [tip[0] + dir[0] * len * t, Math.max(tip[1] + 0.012 - drop * t * t, 0.014), tip[2] + dir[2] * len * t, r * (1 - 0.82 * t)]);
 const FOOT_CLAWS = [
-  ...TOES.map(({ dir, pts, r }, i) => clawPoints(pts[pts.length - 1], dir, i === 0 ? 0.24 : 0.21, r * 0.6, 0.06)),
+  ...TOES.map(({ dir, pts, r }, i) => clawPoints(pts[pts.length - 1], dir, i === 0 ? 0.26 : 0.23, r * 0.64, 0.05)),
   [[0.25, 0.3, BALL[2] - 0.15, 0.027], [0.245, 0.255, BALL[2] - 0.17, 0.019], [0.262, 0.215, BALL[2] - 0.18, 0.006]],
 ];
 function sdChainSmooth(px, py, az, pts) {
@@ -380,8 +397,12 @@ function sdChainSmooth(px, py, az, pts) {
 // 腕：小さくて、2本指
 // ============================================================
 const SHOULDER = [2.36, 2.44, 0.47];
-const ELBOW = [2.2, 2.12, 0.575];
-const WRIST = [2.42, 1.98, 0.555];
+/** 腕の長さの倍率。下の数字は、のばす前の形（肩のまわりにのばす） */
+const ARM = 1.42;
+const toArm = (px, py, az) => [px, py, az].map((v, i) => SHOULDER[i] + (v - SHOULDER[i]) / ARM);
+const fromArm = (p) => p.map((v, i) => SHOULDER[i] + (v - SHOULDER[i]) * ARM);
+const ELBOW0 = [2.2, 2.12, 0.575], WRIST0 = [2.42, 1.98, 0.555];
+const ELBOW = fromArm(ELBOW0), WRIST = fromArm(WRIST0), FINGERTIP = fromArm([2.58, 1.85, 0.55]);
 const FINGERS = [
   [[2.42, 1.98, 0.575, 0.043], [2.49, 1.9, 0.585, 0.036], [2.535, 1.83, 0.58, 0.027]],
   [[2.43, 1.985, 0.53, 0.04], [2.52, 1.93, 0.525, 0.034], [2.58, 1.865, 0.52, 0.026]],
@@ -391,22 +412,26 @@ const HAND_CLAWS = [
   [[2.58, 1.865, 0.52, 0.023], [2.605, 1.81, 0.515, 0.015], [2.598, 1.75, 0.507, 0.004]],
 ];
 const BOX_ARM = [2.02, 1.68, 0.3, 2.7, 2.72, 0.75];
-function sdArm(px, py, az) {
+function sdArm(x, y, z) {
+  const [px, py, az] = toArm(x, y, z);
   const far = boxDist(px, py, az, BOX_ARM);
-  if (far > 0.35) return far;
-  let d = sdRoundCone(px, py, az, SHOULDER, ELBOW, 0.12, 0.078);
+  if (far > 0.35) return far * ARM;
+  let d = sdRoundCone(px, py, az, SHOULDER, ELBOW0, 0.12, 0.078);
   d = smin(d, sdMuscle(px, py, az, [2.4, 2.46, 0.5], [2.24, 2.12, 0.585], 0.1, 0.075), 0.04);
-  d = smin(d, sdEllipsoid(px, py, az, [ELBOW[0] - 0.02, ELBOW[1], ELBOW[2]], [0.07, 0.075, 0.065]), 0.03);
-  d = smin(d, sdRoundCone(px, py, az, ELBOW, WRIST, 0.076, 0.05), 0.04);
+  d = smin(d, sdEllipsoid(px, py, az, [ELBOW0[0] - 0.02, ELBOW0[1], ELBOW0[2]], [0.07, 0.075, 0.065]), 0.03);
+  d = smin(d, sdRoundCone(px, py, az, ELBOW0, WRIST0, 0.076, 0.05), 0.04);
   d = smin(d, sdEllipsoid(px, py, az, [2.43, 1.98, 0.553], [0.062, 0.05, 0.056]), 0.025);
   for (const f of FINGERS) d = smin(d, sdChainSmooth(px, py, az, f), 0.018);
-  return d;
+  return d * ARM;
 }
 
 const sdClaws = (px, py, az) => {
   let d = 9;
   if (py < 0.45) for (const c of FOOT_CLAWS) d = Math.min(d, sdChainSmooth(px, py, az, c));
-  else if (px > 2.4 && px < 2.75 && py < 2.0) for (const c of HAND_CLAWS) d = Math.min(d, sdChainSmooth(px, py, az, c));
+  else if (px > 2.4 && px < 2.95 && py < 1.85) {
+    const [x, y, z] = toArm(px, py, az);
+    for (const c of HAND_CLAWS) d = Math.min(d, sdChainSmooth(x, y, z, c) * ARM);
+  }
   return d;
 };
 
@@ -505,14 +530,14 @@ function detail(px, py, pz, d) {
     for (const { pts, dir } of TOES) {
       const t = (px - pts[0][0]) * dir[0] + (az - pts[0][2]) * dir[2];
       const side = Math.abs(-(px - pts[0][0]) * dir[2] + (az - pts[0][2]) * dir[0]);
-      if (t > -0.05 && t < 0.62 && side < 0.07) {
+      if (t > -0.05 && t < 0.8 && side < 0.09) {
         const q = Math.abs(((t * 21) % 1 + 1) % 1 - 0.5) * 2;
         h -= 0.0065 * smoothstep(0.8, 1, q) * smoothstep(0.07, 0.04, side) * smoothstep(0.05, 0.1, py);
       }
     }
   }
   // 腕のしわ
-  if (px > 2.0 && px < 2.7 && py < 2.6 && az > 0.35) h -= 0.005 * crease(py + 0.4 * px, pz, 0.036, 0.12, 51) * smoothstep(2.6, 2.4, py);
+  if (px > 1.9 && px < 2.9 && py < 2.6 && az > 0.35) h -= 0.005 * crease(py + 0.4 * px, pz, 0.036, 0.12, 51) * smoothstep(2.6, 2.4, py);
 
   // 顔：骨にはりついた、ごつごつした皮。目のまわりは細かいしわ
   if (head > 0) {
@@ -540,7 +565,7 @@ function detail(px, py, pz, d) {
 export function sdf(px, py, pz) {
   const d = sdBase(px, py, pz);
   if (d > 0.05 || d < -0.05) return d;
-  if (py < 0.42 || (px > 2.45 && py < 1.92)) {
+  if (py < 0.42 || (px > 2.4 && py < 1.75)) {
     // つめは、つるつる
     if (sdClaws(px, py, Math.abs(pz)) < d + 0.004) return d;
   }
@@ -633,7 +658,7 @@ export function paint([px, py, pz], [nx, ny]) {
   const outer = smoothstep(0.42, 0.62, az) * smoothstep(-1.0, -0.6, px) * smoothstep(1.35, 1.0, px) * smoothstep(3.0, 2.5, py);
   c = lerp3(c, lerp3(PAL.ember, PAL.flank, smoothstep(0.35, 0.65, n2)), 0.6 * outer);
   // 腕の外がわも、わき腹と同じ色
-  if (px > 2.0 && px < 2.7 && py < 2.6 && az > 0.35) c = lerp3(c, lerp3(PAL.flank, PAL.ember, n2), 0.8 * smoothstep(0.03, 0.0, sdArm(px, py, az)) * smoothstep(0.5, 0.62, az));
+  if (px > 1.9 && px < 2.9 && py < 2.6 && az > 0.35) c = lerp3(c, lerp3(PAL.flank, PAL.ember, n2), 0.8 * smoothstep(0.03, 0.0, sdArm(px, py, az)) * smoothstep(0.5, 0.62, az));
   c = lerp3(c, PAL.foot, 0.92 * (1 - smoothstep(0.35, 1.35, py + 0.3 * (n1 - 0.5))));
 
   // 顔
@@ -696,10 +721,10 @@ const SPINE = [
   ["hips", [0.0, 3.3]],
   ["spine1", [0.7, 3.25]],
   ["spine2", [1.45, 3.15]],
-  ["neck1", [2.1, 3.02]],
-  ["neck2", [2.58, 3.17]],
-  ["neck3", [2.95, 3.43]],
-  ["head", [3.3, 3.74]],
+  ["neck1", [2.1, 2.93]],
+  ["neck2", [2.62, 3.05]],
+  ["neck3", [3.03, 3.27]],
+  ["head", [3.42, 3.5]],
 ];
 const TAILS = [
   ["tail1", [-0.75, 3.15]],
@@ -708,7 +733,7 @@ const TAILS = [
   ["tail4", [-3.6, 2.89]],
   ["tail5", [-4.7, 2.83]],
   ["tail6", [-5.8, 2.81]],
-];
+].map(([n, p]) => [n, tailShape(p)]);
 const jawHead = fromHead(...JOINT);
 const legBones = (sgn, tag) => {
   const z = (p) => [p[0], p[1], sgn * p[2]];
@@ -725,14 +750,14 @@ const armBones = (sgn, tag) => {
   return [
     [`upperArm.${tag}`, "neck1", z(SHOULDER), z(ELBOW)],
     [`forearm.${tag}`, `upperArm.${tag}`, z(ELBOW), z(WRIST)],
-    [`hand.${tag}`, `forearm.${tag}`, z(WRIST), [2.58, 1.85, sgn * 0.55]],
+    [`hand.${tag}`, `forearm.${tag}`, z(WRIST), z(FINGERTIP)],
   ];
 };
 /** [名前, 親, 始まり, 終わり] */
 export const BONES = [
   ...SPINE.map(([n, p], i) => [n, i ? SPINE[i - 1][0] : null, [...p, 0], i < SPINE.length - 1 ? [...SPINE[i + 1][1], 0] : fromHead(1.42, 0.15)]),
   ["jaw", "head", jawHead, fromJaw(1.38, -0.09)],
-  ...TAILS.map(([n, p], i) => [n, i ? TAILS[i - 1][0] : "hips", [...p, 0], i < TAILS.length - 1 ? [...TAILS[i + 1][1], 0] : [-7.2, 2.84, 0]]),
+  ...TAILS.map(([n, p], i) => [n, i ? TAILS[i - 1][0] : "hips", [...p, 0], i < TAILS.length - 1 ? [...TAILS[i + 1][1], 0] : [...tailShape([-7.2, 2.84]), 0]]),
   ...legBones(1, "R"),
   ...legBones(-1, "L"),
   ...armBones(1, "R"),
@@ -781,14 +806,14 @@ export function skin(px, py, pz) {
   const dArm = Math.min(sdArm(px, py, az), px > 2.4 && py < 2 ? sdClaws(px, py, az) : 9);
   // 部品どうしの割合（表面に近い部品ほど重い）
   const share = (d, o, k) => 1 / (1 + Math.exp((d - o) / k));
-  const arm = share(dArm, Math.min(dBody, dHead), 0.022);
+  const arm = share(dArm, Math.min(dBody, dHead, dLeg), 0.022);
   const leg = (1 - arm) * share(dLeg, dBody, 0.05);
   const [u, v] = toHead(px, py);
   const head = (1 - arm) * (1 - leg) * smoothstep(-0.1, 0.16, u - 0.12 * Math.max(0, -v - 0.2)) * share(dHead, dBody, 0.05);
   const body = Math.max(0, 1 - arm - leg - head);
 
   if (arm > 0) {
-    const e = jointBlend(p, ELBOW, SHOULDER, WRIST, 0.06), w = jointBlend(p, WRIST, ELBOW, [2.58, 1.85, 0.55], 0.035);
+    const e = jointBlend(p, ELBOW, SHOULDER, WRIST, 0.06), w = jointBlend(p, WRIST, ELBOW, FINGERTIP, 0.045);
     add(`hand.${tag}`, arm * e * w);
     add(`forearm.${tag}`, arm * e * (1 - w));
     const root = smoothstep(-0.12, 0.1, (SHOULDER[1] - py) * 0.85 + (SHOULDER[0] - px) * 0.4);
@@ -877,9 +902,9 @@ export const EYES = [1, -1].map((s) => {
 
 /** 細かさのちがう3つの範囲。頭と手足は細かく作る（scale をかけて全体の粗さを変える） */
 export const REGIONS = [
-  { name: "head", min: [3.18, 2.84, -0.58], max: [4.96, 4.55, 0.58], h: 0.0078 },
-  { name: "hands", min: [2.03, 1.66, -0.75], max: [2.68, 2.3, 0.75], h: 0.0075, minAbsZ: 0.33 },
-  { name: "feet", min: [-0.2, -0.03, -1.0], max: [1.42, 0.62, 1.0], h: 0.0095 },
-  { name: "body", min: [-7.26, 0.5, -1.06], max: [3.36, 4.32, 1.06], h: 0.0135 },
+  { name: "head", min: [3.3, 1.98, -0.74], max: [5.6, 4.62, 0.74], h: 0.009 },
+  { name: "hands", min: [1.94, 1.34, -0.86], max: [2.86, 2.24, 0.86], h: 0.0085, minAbsZ: 0.33 },
+  { name: "feet", min: [-0.35, -0.03, -1.12], max: [1.7, 0.62, 1.12], h: 0.0095 },
+  { name: "body", min: [-5.95, 0.5, -1.12], max: [3.5, 4.32, 1.12], h: 0.0135 },
 ];
 export { sdBase, toHead, fromHead };
