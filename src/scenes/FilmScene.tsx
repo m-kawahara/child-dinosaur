@@ -9,7 +9,7 @@ import type { AudioAvailability, DinoEntry, DinoKind, FilmTiming, SceneTiming } 
 /** ふきだしの文字と場所（そのときの頭と重ならない所） */
 const BUBBLES: Partial<Record<DinoKind, { text: string; left: number; top: number; tail: "left" | "right" }>> = {
   trex: { text: "ガオーッ！", left: 340, top: 90, tail: "right" },
-  triceratops: { text: "ドーン！", left: 470, top: 84, tail: "right" },
+  triceratops: { text: "ドーン！", left: 230, top: 84, tail: "right" },
   brachiosaurus: { text: "もぐもぐ", left: 130, top: 110, tail: "right" },
   stegosaurus: { text: "ブンブン！", left: 170, top: 110, tail: "right" },
   pteranodon: { text: "ビューン！", left: 200, top: 64, tail: "right" },

@@ -1,5 +1,6 @@
 // リアルなトリケラトプスの形・色・骨。作り方はティラノ（sculpt.mjs）と同じで、骨格の比率に筋肉と皮ふを重ねる。
-// 全長およそ 8 m、腰の高さ 2.9 m、頭骨はえりかざりまで 2.3 m。
+// 全長およそ 8 m、腰の高さ 2.9 m。見ばえのために、頭・角・えりかざりを本物より大きくし、肩を盛り上げてある。
+// 色は、黒い体に、赤と黒の放射もようのえりかざり。
 // 座標: x が前（頭の向き）、y が上、z が右。地面が y=0。単位はメートル。
 import { boxDist, clamp, mix, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
 import { crease, curve, flatCone, makeEye, sdCurve } from "./parts.mjs";
@@ -17,19 +18,19 @@ const BODY = bodyLoft([
   [-2.25, 1.84, -2.25, 1.42, 0.19, 0.5, 1.9, 2],
   [-1.75, 2.12, -1.75, 1.49, 0.27, 0.49, 1.9, 2.05],
   [-1.25, 2.41, -1.25, 1.5, 0.37, 0.48, 1.95, 2.1],
-  [-0.75, 2.65, -0.75, 1.42, 0.48, 0.47, 2, 2.1],
-  [-0.3, 2.8, -0.3, 1.27, 0.58, 0.47, 2.05, 2.1],
-  [0.1, 2.88, 0.1, 1.1, 0.68, 0.47, 2.1, 2.1],
-  [0.5, 2.915, 0.5, 0.98, 0.79, 0.46, 2.1, 2.15],
-  [0.95, 2.9, 0.95, 0.93, 0.87, 0.46, 2.1, 2.2],
-  [1.4, 2.83, 1.42, 0.97, 0.87, 0.47, 2.1, 2.2],
-  [1.8, 2.72, 1.86, 1.08, 0.79, 0.48, 2.1, 2.15],
-  [2.15, 2.6, 2.28, 1.24, 0.67, 0.49, 2.1, 2.1],
-  [2.45, 2.5, 2.64, 1.42, 0.55, 0.5, 2.1, 2.05],
-  [2.72, 2.44, 2.94, 1.58, 0.46, 0.5, 2.1, 2.0],
-  [2.98, 2.42, 3.2, 1.72, 0.4, 0.5, 2.1, 2.0],
+  [-0.75, 2.65, -0.75, 1.424, 0.48, 0.47, 2, 2.1],
+  [-0.3, 2.8, -0.3, 1.307, 0.582, 0.47, 2.05, 2.1],
+  [0.1, 2.881, 0.1, 1.193, 0.688, 0.47, 2.1, 2.1],
+  [0.5, 2.925, 0.5, 1.058, 0.813, 0.46, 2.1, 2.15],
+  [0.95, 2.951, 0.95, 0.928, 0.921, 0.46, 2.1, 2.2],
+  [1.4, 2.959, 1.42, 0.922, 0.939, 0.47, 2.1, 2.2],
+  [1.8, 2.879, 1.86, 1.045, 0.848, 0.48, 2.1, 2.15],
+  [2.15, 2.72, 2.28, 1.231, 0.705, 0.49, 2.1, 2.1],
+  [2.45, 2.567, 2.64, 1.419, 0.568, 0.5, 2.1, 2.05],
+  [2.72, 2.47, 2.94, 1.58, 0.468, 0.5, 2.1, 2],
+  [2.98, 2.431, 3.2, 1.72, 0.404, 0.5, 2.1, 2],
 ]);
-const BOX_BODY = [-3.65, 0.88, -1.0, 3.3, 2.98, 1.0];
+const BOX_BODY = [-3.65, 0.8, -1.02, 3.3, 3.1, 1.02];
 
 function sdBody(px, py, pz, az) {
   const far = boxDist(px, py, pz, BOX_BODY);
@@ -57,8 +58,8 @@ function sdBody(px, py, pz, az) {
 // ============================================================
 // k を変えると、頭だけ大きく・小さくなる。下あごは、口を少し開けた形で作る
 const JOINT = [0.12, -0.1];
-export const GAPE = 0.15;
-const HEAD = { o: [2.92, 2.13], tilt: -0.42, k: 1.12, joint: JOINT, gape: GAPE };
+export const GAPE = 0.05;
+const HEAD = { o: [2.9, 2.2], tilt: -0.42, k: 1.3, joint: JOINT, gape: GAPE };
 const { toHead, fromHead, dirFromHead, toJaw, fromJaw, toMiddle } = headFrame(HEAD);
 
 // 上の頭。点は [0 てっぺん, 1 上のかど, 2 横の上, 3 横の中, 4 ほお, 5 くちびるの外, 6 くちびるのふち, 7 内側, 8 口の天井]
@@ -100,26 +101,26 @@ const beakLine = (v) => 1.235 + 0.09 * smoothstep(0.02, 0.22, v) - 0.06 * smooth
 const jawBeakLine = (v) => 1.13 + 0.09 * smoothstep(-0.1, -0.22, v);
 
 // ---------- 角 ----------
-// 目の上の2本は、前へ上へのびて、先は前を向く。鼻の上の1本は短くて太い
+// 目の上の2本は、前へ長くのびて、先が少し反り上がる。鼻の上の1本は短くて太い
 const BROW_HORN = curve([
-  [0.47, 0.43, 0.165, 0.128],
-  [0.53, 0.6, 0.215, 0.112],
-  [0.64, 0.79, 0.27, 0.094],
-  [0.8, 0.96, 0.318, 0.074],
-  [0.99, 1.08, 0.35, 0.052],
-  [1.17, 1.145, 0.362, 0.03],
-  [1.32, 1.172, 0.36, 0.009],
+  [0.47, 0.42, 0.165, 0.135],
+  [0.55, 0.62, 0.225, 0.12],
+  [0.7, 0.86, 0.295, 0.101],
+  [0.93, 1.07, 0.355, 0.081],
+  [1.22, 1.21, 0.395, 0.058],
+  [1.5, 1.32, 0.4, 0.034],
+  [1.74, 1.45, 0.385, 0.008],
 ]);
 const NOSE_HORN = curve([
-  [1.06, 0.29, 0, 0.115],
-  [1.105, 0.42, 0, 0.086],
-  [1.155, 0.54, 0, 0.055],
-  [1.2, 0.625, 0, 0.027],
-  [1.225, 0.665, 0, 0.009],
+  [1.05, 0.28, 0, 0.12],
+  [1.1, 0.43, 0, 0.092],
+  [1.17, 0.58, 0, 0.06],
+  [1.24, 0.7, 0, 0.03],
+  [1.285, 0.77, 0, 0.007],
 ]);
 
 // ---------- えりかざり ----------
-const FRILL = { base: [0.2, 0.46], up: 0.17, pc: 0.38, A: 0.88, B: 0.88 };
+const FRILL = { base: [0.2, 0.46], up: 0.42, pc: 0.42, A: 0.98, B: 0.95 };
 const FE = [-Math.cos(FRILL.up), Math.sin(FRILL.up)], FN = [Math.sin(FRILL.up), Math.cos(FRILL.up)];
 const RIM_STEP = 0.232; // ふちの三角の骨（縁後頭骨）の間かく
 /**
@@ -147,7 +148,7 @@ function frillAt(u, v, pz) {
   FR.t = (x * FN[0] + y * FN[1] - surf) / slope;
   FR.k = k0;
   FR.bump = bump;
-  FR.edge = (k0 * (k0 - 1)) / k1 - 0.062 * bump;
+  FR.edge = (k0 * (k0 - 1)) / k1 - 0.1 * bump;
   FR.th = 0.024 + 0.055 * smoothstep(0.55, -0.05, p) * smoothstep(0.95, 0.45, k0) + 0.012 * smoothstep(0.86, 0.96, k0);
 }
 const sdFrill = (u, v, pz) => {
@@ -157,7 +158,7 @@ const sdFrill = (u, v, pz) => {
 };
 
 const NOSTRIL = [1.135, 0.135, 0.13];
-const BOX_HEAD = [1.75, 1.05, -1.15, 5.0, 3.75, 1.15];
+const BOX_HEAD = [1.2, 0.8, -1.4, 6.3, 4.6, 1.4];
 
 /** 目と角をつける前の頭（目の場所をさがすのにも使う） */
 function sdSkull(u, v, pz, az) {
@@ -173,12 +174,12 @@ function sdSkull(u, v, pz, az) {
   }
   return up;
 }
-const EYE = makeEye((u, v, z) => sdSkull(u, v, z, z), { u: 0.51, v: 0.272, axis: [0.3, 0.06, 0.95], r: 0.057, sink: 0.012, open: 1.2, wide: 0.86 });
+const EYE = makeEye((u, v, z) => sdSkull(u, v, z, z), { u: 0.51, v: 0.272, axis: [0.34, 0.03, 0.94], r: 0.066, sink: 0.006, open: 1.05, wide: 0.98, slant: -0.42 });
 
 /** 頭の角とくちばしまでの [距離, 根もとからの割合]（色と材質を決めるのにも使う） */
 const sdHorns = (u, v, pz, az) => {
   const a = u > 0.2 && v > 0.2 ? sdCurve(u, v, az, BROW_HORN) : [9, 0];
-  const b = u > 0.85 && az < 0.25 ? sdCurve(u, v, pz, NOSE_HORN) : [9, 0];
+  const b = u > 0.85 && az < 0.3 ? sdCurve(u, v, pz, NOSE_HORN) : [9, 0];
   return a[0] < b[0] ? [...a, 0] : [...b, 1];
 };
 
@@ -218,7 +219,12 @@ function sdHeadLocal(u, v, pz, az) {
     }
   }
   // ---- 目と角 ----
-  if (u > 0.3 && u < 0.75 && v > 0.08 && v < 0.5) d = EYE.carve(d, u, v, az);
+  if (u > 0.3 && u < 0.75 && v > 0.08 && v < 0.5) {
+    d = EYE.carve(d, u, v, az);
+    // 眉のひさし：前が下がった、するどい目つきにする
+    const [ex, ey, ez] = EYE.local(u, v, az), k = EYE.k;
+    if (Math.hypot(ex, ey, ez) < 0.24) d = smin(d, sdMuscle(ex / k, ey / k, ez / k, [0.1, 0.02, 0.034], [-0.1, 0.05, 0.032], 0.024, 0.027) * k, 0.02);
+  }
   const [h, , nose] = sdHorns(u, v, pz, az);
   return smin(d, h, nose ? 0.05 : 0.045);
 }
@@ -409,21 +415,21 @@ export function sdf(px, py, pz) {
 // 色（sRGB 0〜1）と、材質の値
 // ============================================================
 const PAL = {
-  back: [0.235, 0.165, 0.112],
-  flank: [0.43, 0.305, 0.195],
-  belly: [0.6, 0.5, 0.375],
-  band: [0.15, 0.105, 0.08],
-  rust: [0.5, 0.255, 0.125],
-  face: [0.4, 0.29, 0.195],
-  foot: [0.3, 0.245, 0.195],
+  back: [0.047, 0.044, 0.047],
+  flank: [0.11, 0.099, 0.096],
+  belly: [0.42, 0.37, 0.32],
+  band: [0.025, 0.022, 0.025],
+  rust: [0.42, 0.08, 0.05],
+  face: [0.11, 0.094, 0.091],
+  foot: [0.072, 0.066, 0.066],
   hoof: [0.2, 0.17, 0.145],
-  frill: [0.47, 0.285, 0.165],
-  frillDark: [0.14, 0.09, 0.07],
-  frillLight: [0.68, 0.54, 0.37],
-  hornRoot: [0.31, 0.25, 0.19],
-  horn: [0.6, 0.51, 0.385],
-  hornTip: [0.23, 0.185, 0.15],
-  beak: [0.215, 0.18, 0.15],
+  frill: [0.66, 0.07, 0.04],
+  frillDark: [0.05, 0.035, 0.04],
+  frillLight: [0.9, 0.5, 0.16],
+  hornRoot: [0.3, 0.25, 0.2],
+  horn: [0.78, 0.7, 0.55],
+  hornTip: [0.2, 0.15, 0.12],
+  beak: [0.1, 0.09, 0.09],
   gum: [0.42, 0.22, 0.2],
   tongue: [0.55, 0.33, 0.31],
   throat: [0.15, 0.07, 0.065],
@@ -458,7 +464,7 @@ export function paint([px, py, pz], [nx, ny]) {
   const a = BODY.a / Math.PI + 0.16 * (n1 - 0.5) + 0.07 * (n2 - 0.5), s = BODY.s;
   let c = lerp3(PAL.back, PAL.flank, smoothstep(0.14, 0.4, a));
   c = lerp3(c, PAL.belly, smoothstep(0.62, 0.86, a) * (1 - foot));
-  c = lerp3(c, PAL.rust, 0.42 * smoothstep(0.46, 0.7, fbm3(px * 0.7 + 20, py * 0.7, pz * 0.7, 3)) * smoothstep(0.75, 0.45, a));
+  c = lerp3(c, PAL.rust, 0.3 * smoothstep(0.46, 0.7, fbm3(px * 0.7 + 20, py * 0.7, pz * 0.7, 3)) * smoothstep(0.75, 0.45, a));
   const bw = s * 1.9 + 2.4 * (fbm3(px * 0.8, py * 1.6, pz * 0.8 + 3, 4) - 0.5) - 0.7 * a;
   const bands = 1 - smoothstep(0.1, 0.32, Math.abs(bw - Math.floor(bw) - 0.5) + 0.5 * (n2 - 0.5));
   const broken = smoothstep(0.34, 0.62, fbm3(px * 1.9 + 31, py * 1.9, pz * 1.9, 3));
@@ -471,7 +477,7 @@ export function paint([px, py, pz], [nx, ny]) {
 
   let wet = 0, scale = 1, head = 0;
   if (nearHead) {
-    // ---- えりかざり：さび色の地に、暗いふちどりの明るい斑。仲間や敵に見せる模様 ----
+    // ---- えりかざり：赤い地に、黒い放射もよう。仲間や敵に見せる模様 ----
     const f = sdFrill(u, v, hz), { p, w, t, k, bump } = FR;
     const on = smoothstep(0.06, 0.01, f) * smoothstep(-0.05, 0.18, p);
     const face = smoothstep(-0.02, 0.2, u) * (1 - on);
@@ -479,11 +485,10 @@ export function paint([px, py, pz], [nx, ny]) {
     if (on > 0) {
       const wp = p + 0.1 * (n2 - 0.5), ww = Math.abs(w) + 0.1 * (fbm3(px * 3 + 40, py * 3, pz * 3, 3) - 0.5);
       let q = lerp3(PAL.frill, PAL.rust, smoothstep(0.35, 0.65, n1));
-      // 左右の大きな目玉もよう
-      const spot = Math.hypot(wp - 0.64, (ww - 0.4) * 1.1) + 0.09 * (fbm3(px * 4.5 + 7, py * 4.5, pz * 4.5, 3) - 0.5) + 0.05 * (n3 - 0.5);
-      q = lerp3(q, PAL.frillLight, 0.62 * smoothstep(0.3, 0.22, spot));
-      q = lerp3(q, PAL.frillDark, 0.88 * smoothstep(0.2, 0.135, spot));
-      
+      // 付け根から広がる黒いすじ。付け根のまわりは、明るいオレンジ
+      const fan = Math.atan2(ww, wp - 0.05), far = Math.hypot(ww, wp - 0.05), ray = Math.cos(fan * 9 + 1.2 * (n2 - 0.5));
+      q = lerp3(q, PAL.frillDark, 0.93 * smoothstep(0.1, 0.45, ray + 1.5 * (far - 0.75) + 0.9 * (n3 - 0.5)) * smoothstep(0.22, 0.4, far));
+      q = lerp3(q, PAL.frillLight, 0.75 * smoothstep(0.36, 0.2, far + 0.1 * (n3 - 0.5)));
       // ふちは暗い帯、三角の骨は明るい
       const kk = k + 0.07 * (n2 - 0.5);
       q = lerp3(q, PAL.frillDark, 0.85 * smoothstep(0.76, 0.84, kk) * smoothstep(0.97, 0.92, kk));
@@ -590,13 +595,13 @@ export const skin = quadSkin({
 export const TEETH = [];
 export const EYES = [1, -1].map((s) => {
   const flip = ([a, b, c]) => [a, b, s * c];
-  return { center: flip(fromHead(...EYE.c)), axis: flip(dirFromHead(EYE.axis)), up: flip(dirFromHead(EYE.up)), radius: EYE.r * HEAD.k };
+  return { center: flip(fromHead(...EYE.c)), axis: flip(dirFromHead(EYE.axis)), up: flip(dirFromHead(EYE.up)), radius: EYE.r * HEAD.k * 0.985, iris: { inner: [0.95, 0.5, 0.035], outer: [0.55, 0.13, 0.008] }, slit: true };
 });
 
 /** 細かさのちがう範囲。slack は、粗く測ったときに表面の近くとみなす広さ（目や、えりかざりの裏に穴があかないように広くする） */
 export const REGIONS = [
-  { name: "face", min: [3.15, 1.05, -0.68], max: [5.0, 3.2, 0.68], h: 0.008, slack: 3 },
-  { name: "frill", min: [1.85, 1.6, -1.12], max: [3.75, 3.72, 1.12], h: 0.0105, slack: 3 },
+  { name: "face", min: [3.0, 0.9, -0.85], max: [6.3, 3.4, 0.85], h: 0.008, slack: 3 },
+  { name: "frill", min: [1.2, 1.3, -1.4], max: [6.3, 4.6, 1.4], h: 0.0105, slack: 3 },
   { name: "feet", min: [-0.42, -0.03, -1.08], max: [2.5, 0.55, 1.08], h: 0.0095 },
-  { name: "body", min: [-3.66, 0.4, -1.12], max: [3.5, 3.05, 1.12], h: 0.0135 },
+  { name: "body", min: [-3.66, 0.4, -1.12], max: [3.5, 3.15, 1.12], h: 0.0135 },
 ];
