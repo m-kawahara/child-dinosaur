@@ -64,7 +64,8 @@ export async function loadTrex(engine, tex, base, name = "model") {
     engine.caster(mesh);
   }
   // 目
-  const eyeMat = new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: eyeFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise } } });
+  const { inner, outer } = meta.eyes[0].iris ?? { inner: [0.2, 0.088, 0.022], outer: [0.07, 0.028, 0.01] };
+  const eyeMat = new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: eyeFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uIrisIn: { value: new THREE.Vector3(...inner) }, uIrisOut: { value: new THREE.Vector3(...outer) } } });
   const eyes = meta.eyes.map((e) => {
     const z = new THREE.Vector3(...e.axis).normalize();
     const y = new THREE.Vector3(...e.up).addScaledVector(z, -z.dot(new THREE.Vector3(...e.up))).normalize();

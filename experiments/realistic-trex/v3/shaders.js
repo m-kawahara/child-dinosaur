@@ -307,6 +307,7 @@ export const eyeFrag = /* glsl */ `
 ${COMMON}
 varying vec3 vW, vN, vL;
 uniform sampler2D uNoise;
+uniform vec3 uIrisIn, uIrisOut; // 虹彩の色（ひとみのまわり・外がわ）
 void main() {
   // vL は目の中の座標（z が外向き、y が上）。角膜の下の虹彩を、少し奥にあるように描く
   vec3 l = normalize(vL);
@@ -316,8 +317,8 @@ void main() {
   float iris = 0.74, pupil = 0.33;
   float t = clamp((r - pupil) / (iris - pupil), 0.0, 1.0);
   float fib = texture(uNoise, vec2(a / 6.2832 * 2.0, r * 0.35)).a * 0.6 + texture(uNoise, vec2(a / 6.2832 * 6.0, r * 0.2)).a * 0.4;
-  vec3 col = mix(vec3(0.2, 0.088, 0.022), vec3(0.07, 0.028, 0.01), smoothstep(0.15, 1.0, t));
-  col = mix(col, vec3(0.3, 0.17, 0.045), smoothstep(0.35, 0.05, t) * 0.7);
+  vec3 col = mix(uIrisIn, uIrisOut, smoothstep(0.15, 1.0, t));
+  col = mix(col, uIrisIn * vec3(1.5, 1.93, 2.05), smoothstep(0.35, 0.05, t) * 0.7);
   col *= 0.3 + 1.4 * fib;
   col *= smoothstep(1.0, 0.86, t);
   col *= smoothstep(pupil - 0.02, pupil + 0.03, r);

@@ -169,5 +169,7 @@ npm run film               # 全部描いて、音と文字を重ね、書き出
 ## YouTube に出す前に
 
 - 概要欄にクレジットを書く：`VOICEVOX:（キャラクター名）`、BGM・効果音のサイト名
+- リアルなティラノサウルスが出る動画では、もとにした絵のクレジットも概要欄に書く（CC BY 3.0 の条件）：
+  `ティラノサウルスのデザインは "Tyrannosaurus Rex colored" (myfavoritedinosaur.com and LadyofHats, CC BY 3.0) をもとに、3D に作り変えたものです。 https://commons.wikimedia.org/wiki/File:Tyrannosaurus_Rex_colored.png / https://creativecommons.org/licenses/by/3.0/`
 - 「子ども向け」に設定する（COPPA の決まり）
 - Remotion のライセンス：個人や3人以下の会社は無料。それより大きい会社で使うときは有料
