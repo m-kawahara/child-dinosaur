@@ -99,20 +99,20 @@ function triceratops(m, b) {
     // 1：暗い森のおくから、こちらへ歩いてくる
     [0, handheld([
       { t: 0, pos: [10.6, 1.05, 9.6], target: [-1.6, 2.0, 0], fov: 27 },
-      { t: b.stop, pos: [9.8, 1.1, 8.6], target: [0.7, 2.05, 0], fov: 27 },
-      { t: FACE, pos: [9.5, 1.1, 8.3], target: [0.8, 2.05, 0], fov: 26.5 },
+      { t: b.stop, pos: [9.8, 1.1, 8.6], target: [0.95, 2.2, 0], fov: 29.5 },
+      { t: FACE, pos: [9.5, 1.1, 8.3], target: [1.05, 2.2, 0], fov: 29.5 },
     ], { jolt })],
     // 2：顔のアップ。つのを見せてから、えりまきへ
     [FACE, handheld([
-      { t: FACE, pos: [9.3, 1.95, 8.5], target: [3.5, 2.62, 0.1], fov: 17 },
-      { t: FRILL, pos: [8.4, 2.1, 9.2], target: [3.3, 2.68, 0.1], fov: 16 },
-      { t: BACK, pos: [6.6, 2.6, 9.8], target: [2.95, 2.8, 0.1], fov: 16.5 },
+      { t: FACE, pos: [9.3, 1.95, 8.5], target: [3.6, 2.58, 0.1], fov: 19.5 },
+      { t: FRILL, pos: [8.4, 2.1, 9.2], target: [3.5, 2.55, 0.1], fov: 20 },
+      { t: BACK, pos: [6.6, 2.6, 9.8], target: [3.2, 2.72, 0.1], fov: 20 },
     ], { shake: 0.7, aperture: 0.05 })],
     // 3：低い所から、頭つき
     [BACK, handheld([
-      { t: BACK, pos: [9.4, 0.85, 6.6], target: [1.7, 2.25, 0.1], fov: 30 },
-      { t: two.hits[1] + 0.6, pos: [9.0, 0.9, 6.3], target: [1.8, 2.3, 0.1], fov: 29.5 },
-      { t: LEAVE, pos: [9.0, 0.95, 6.6], target: [2.6, 2.15, 0.1], fov: 30 },
+      { t: BACK, pos: [9.4, 0.85, 6.6], target: [1.95, 2.45, 0.1], fov: 34 },
+      { t: two.hits[1] + 0.6, pos: [9.0, 0.9, 6.3], target: [2.05, 2.6, 0.1], fov: 34 },
+      { t: LEAVE, pos: [9.0, 0.95, 6.6], target: [3.7, 2.35, 0.1], fov: 34 },
     ], { jolt })],
     // 4：森のおくへ帰っていく、うしろすがた
     [LEAVE, handheld([

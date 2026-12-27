@@ -69,14 +69,14 @@ const VIEWS = {
 /** ティラノとちがうカメラを使う恐竜 */
 const DINO_VIEWS = {
   triceratops: {
-    side: { pos: [0.5, 1.7, 26], target: [0.5, 1.65, 0], fov: 11.5 },
-    front34: { pos: [11, 1.7, 9.5], target: [1.0, 1.6, 0], fov: 20 },
-    front: { pos: [19, 1.9, 0.01], target: [0, 1.75, 0], fov: 12 },
+    side: { pos: [1.0, 2.0, 26], target: [1.0, 2.0, 0], fov: 12.6 },
+    front34: { pos: [11, 1.7, 9.5], target: [1.4, 1.95, 0], fov: 23 },
+    front: { pos: [19, 2.0, 0.01], target: [0, 2.0, 0], fov: 15 },
     rear34: { pos: [-10, 3.2, 12], target: [0.2, 1.5, 0], fov: 20 },
     top: { pos: [0.5, 26, 0.02], target: [0.5, 0, 0], fov: 12 },
-    head: { pos: [3.8, 2.4, 9], target: [3.4, 2.25, 0], fov: 17 },
-    head34: { pos: [9, 2.3, 5.2], target: [3.4, 2.2, 0], fov: 18 },
-    headFront: { pos: [12, 2.3, 0.01], target: [3.4, 2.3, 0], fov: 15 },
+    head: { pos: [4.0, 2.7, 9], target: [3.7, 2.7, 0], fov: 24 },
+    head34: { pos: [9, 2.5, 5.2], target: [3.6, 2.6, 0], fov: 26 },
+    headFront: { pos: [12, 2.5, 0.01], target: [3.4, 2.65, 0], fov: 21 },
     eye: { pos: [5.6, 2.35, 3.4], target: [3.55, 2.1, 0.25], fov: 15 },
     foot: { pos: [4.2, 0.9, 4.2], target: [1.2, 0.5, 0.5], fov: 28 },
   },
@@ -121,8 +121,8 @@ const SHOTS = {
 };
 const DINO_SHOTS = {
   triceratops: {
-    hero: { pos: [10.6, 1.35, 8.6], target: [0.95, 1.72, 0], fov: 25.5, focus: 10.6, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
-    portrait: { pos: [9.4, 1.95, 8.4], target: [3.4, 2.2, 0.1], fov: 14.5, focus: 9.75, aperture: 0.055 },
+    hero: { pos: [11.2, 1.05, 8.2], target: [1.25, 1.95, 0], fov: 23.5, focus: 10.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+    portrait: { pos: [10.2, 1.75, 7.2], target: [3.75, 2.62, 0.1], fov: 20.5, focus: 9.3, aperture: 0.055 },
   },
   stegosaurus: {
     hero: { pos: [9.6, 1.3, 10.4], target: [0.05, 1.66, 0], fov: 22.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },

@@ -66,7 +66,7 @@ function opening(m, b) {
   const look = (a, k, s) => (t) => 0.2 + k * ss(t, a - 2.6, a + 0.3) + 0.06 * Math.sin(TAU * 0.15 * t + s);
   const walkers = {
     trex: walker("trex", cast.trex, [-8.2, 3.2, -0.3], { stop: A, to, look: look(A, 0.6, 0) }),
-    triceratops: walker("triceratops", cast.triceratops, [0.7, 5.4, -0.32], { stop: A - 0.5, to, look: look(A, 0.5, 1) }),
+    triceratops: walker("triceratops", cast.triceratops, [-0.5, 5.4, -0.32], { stop: A - 0.5, to, look: look(A, 0.5, 1) }),
     stegosaurus: walker("stegosaurus", cast.stegosaurus, [9.7, 2.6, -0.34], { stop: A - 0.2, to, look: look(A, 0.5, 2) }),
     brachiosaurus: walker("brachiosaurus", cast.brachiosaurus, [11.9, -12, -0.16], { stop: A + 0.3, to, look: look(A, 0.5, 3), reach: track([[0, 0.1], [A - 1, 0.25], [A + 1.5, 0.75]]) }),
   };
