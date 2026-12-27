@@ -11,7 +11,7 @@ const dino = process.argv.find((a) => a.startsWith("--dino="))?.slice(7);
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const sculpt = dino ? `./${dino}.mjs` : "./sculpt.mjs";
 const NAME = dino ?? "model";
-const { BONES, extras, EYES, GAPE, REGIONS, sdf, TEETH } = await import(sculpt);
+const { BONES, extras, EYES, GAPE, REGIONS, sdf, SHEEN = 1, TEETH } = await import(sculpt);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "..", "..", "..", "out", "realistic-trex-v3");
@@ -93,6 +93,6 @@ mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, `${NAME}.bin`), new Uint8Array(bin));
 writeFileSync(
   join(OUT, `${NAME}.json`),
-  JSON.stringify({ vertexCount, indexCount, offsets, gape: GAPE, bones: BONES.map(([name, parent, head, tail]) => ({ name, parent: parent ? names.indexOf(parent) : -1, head, tail })), teeth: TEETH, eyes: EYES }),
+  JSON.stringify({ vertexCount, indexCount, offsets, gape: GAPE, sheen: SHEEN, bones: BONES.map(([name, parent, head, tail]) => ({ name, parent: parent ? names.indexOf(parent) : -1, head, tail })), teeth: TEETH, eyes: EYES }),
 );
 log(`wrote ${NAME}.bin (${(size / 1e6).toFixed(1)} MB)`);

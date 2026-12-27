@@ -42,7 +42,7 @@ export async function loadTrex(engine, tex, base, name = "model") {
   const { bones, rest, tail, list, restPos } = makeSkeleton(meta);
 
   const group = new THREE.Group();
-  const uniforms = { ...engine.u, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uNoise: { value: tex.noise }, uRelief: { value: new THREE.Vector4(0.42, 0.5, 0.5, 0) } };
+  const uniforms = { ...engine.u, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uNoise: { value: tex.noise }, uRelief: { value: new THREE.Vector4(0.42, 0.5, 0.5, 0) }, uSheen: { value: meta.sheen ?? 1 } };
   // 深いしわや薄いまぶたで裏返った小さな三角形が、穴（空が透けた白い点）に見えないように、両面を描く
   const side = THREE.DoubleSide;
   const body = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: skinVert, fragmentShader: skinFrag, uniforms, side, defines }));

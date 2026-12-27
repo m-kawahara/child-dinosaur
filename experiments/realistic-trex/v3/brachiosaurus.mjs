@@ -1,48 +1,82 @@
 // リアルなブラキオサウルスの形・色・骨。前足が後ろ足より長く、背中は肩へ向かって高くなる。首は高く持ち上がる。
+// 黒い体に赤いしま。首からしっぽまで、背中にとげが並ぶ。頭は本物より大きめにして、表情を見えやすくしてある。
 // 全長およそ 20 m、頭の高さ 12 m。
 // 座標: x が前（頭の向き）、y が上、z が右。地面が y=0。単位はメートル。
-import { boxDist, clamp, mix, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
-import { flatCone, makeEye } from "./parts.mjs";
+import { boxDist, clamp, mix, norm3, sdEllipsoid, sdRoundCone, smax, smin, smoothstep } from "../../../scripts/dino3d/sdf.mjs";
+import { curve, flatCone, makeEye, rand, sdCurve } from "./parts.mjs";
 import { digits, faceRelief, headFrame, hideColor, hideRelief, lerp3, lowerLoft, mul3, quadBones, quadSkin, sdHoofList, sdPaw, spineChain, tubeRows, upperLoft } from "./quad.mjs";
 import { bodyLoft, fbm3, sdMuscle } from "./shape-lib.mjs";
 
 // ============================================================
 // 胴・首・しっぽ
 // ============================================================
-const BODY = bodyLoft([
+const ROWS = [
   [-8.7, 1.71, -8.7, 1.66, 0.03, 0.5, 2, 2],
   [-7.6, 1.99, -7.6, 1.78, 0.095, 0.5, 2, 2],
   [-6.4, 2.43, -6.4, 2.06, 0.165, 0.5, 2, 2],
   [-5.2, 2.94, -5.2, 2.38, 0.25, 0.5, 1.95, 2],
-  [-4.0, 3.48, -4.0, 2.67, 0.36, 0.49, 1.95, 2.05],
+  [-4, 3.48, -4, 2.67, 0.36, 0.49, 1.95, 2.05],
   [-2.9, 3.99, -2.9, 2.82, 0.5, 0.48, 1.95, 2.1],
   [-1.9, 4.41, -1.9, 2.68, 0.72, 0.47, 2, 2.1],
-  [-1.0, 4.73, -1.0, 2.42, 0.97, 0.46, 2.05, 2.1],
-  [0.0, 4.99, 0.0, 2.15, 1.22, 0.46, 2.1, 2.15],
-  [1.0, 5.2, 1.0, 1.97, 1.43, 0.46, 2.1, 2.2],
-  [2.0, 5.38, 2.1, 1.98, 1.47, 0.47, 2.1, 2.2],
-  [2.85, 5.58, 3.2, 2.3, 1.3, 0.48, 2.1, 2.15],
+  [-1, 4.733, -1, 2.419, 0.973, 0.46, 2.05, 2.1],
+  [0, 5.012, 0, 2.143, 1.243, 0.46, 2.1, 2.15],
+  [1, 5.282, 1, 1.938, 1.507, 0.46, 2.1, 2.2],
+  [2, 5.522, 2.1, 1.92, 1.592, 0.47, 2.1, 2.2],
+  [2.85, 5.702, 3.2, 2.262, 1.396, 0.48, 2.1, 2.15],
   ...tubeRows([
     // x, y, 太さ, 横幅, 角ばり×2, 断面の向き
-    [4.0, 4.8, 2.1, 1.0, 2.05, 2.1, 110],
-    [4.5, 5.65, 1.66, 0.72, 2, 2, 119],
-    [4.9, 6.5, 1.27, 0.53, 2, 2, 128],
-    [5.25, 7.35, 1.05, 0.43, 2, 2, 136],
-    [5.6, 8.2, 0.9, 0.37, 2, 2, 143],
-    [5.95, 9.02, 0.8, 0.325, 2, 2, 147],
-    [6.32, 9.8, 0.71, 0.29, 2, 2, 147],
-    [6.72, 10.48, 0.63, 0.26, 2, 2, 142],
-    [7.12, 10.98, 0.56, 0.232, 2, 2, 137],
-    [7.46, 11.27, 0.49, 0.21, 2, 2, 132],
+    [4.0, 4.8, 2.268, 1.08, 2.05, 2.1, 110],
+    [4.5, 5.65, 1.793, 0.778, 2, 2, 119],
+    [4.9, 6.5, 1.372, 0.572, 2, 2, 128],
+    [5.25, 7.35, 1.134, 0.464, 2, 2, 136],
+    [5.6, 8.2, 0.972, 0.4, 2, 2, 143],
+    [5.95, 9.02, 0.864, 0.351, 2, 2, 147],
+    [6.32, 9.8, 0.767, 0.313, 2, 2, 147],
+    [6.72, 10.48, 0.68, 0.281, 2, 2, 142],
+    [7.12, 10.98, 0.605, 0.251, 2, 2, 137],
+    [7.46, 11.27, 0.529, 0.227, 2, 2, 132],
   ], [3.0, 4.0]),
-]);
-const BOX_BODY = [-8.8, 1.6, -1.5, 7.75, 11.6, 1.5];
+];
+const BODY = bodyLoft(ROWS);
+
+/** 背中の線（しっぽの先から頭へ）にそって並ぶ、うしろへかたむいたとげ */
+const RIDGE = (() => {
+  const line = curve(ROWS.map(([x, y]) => [x, y, 0, 0]), 12), S = [0];
+  for (let i = 1; i < line.length; i++) S.push(S[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const L = S[S.length - 1], COUNT = 30;
+  const at = (s) => {
+    let i = 1;
+    while (i < S.length - 1 && S[i] < s) i++;
+    const t = (s - S[i - 1]) / (S[i] - S[i - 1]);
+    return [0, 1].map((c) => mix(line[i - 1][c], line[i][c], t));
+  };
+  return Array.from({ length: COUNT }, (_, i) => {
+    const k = i / (COUNT - 1), s = L * mix(0.04, 0.985, k), p = at(s), a = at(Math.max(s - 0.05, 0)), b = at(Math.min(s + 0.05, L));
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l;
+    const len = 0.24 + 0.42 * Math.sin(Math.PI * Math.min(k * 1.25, 1)) ** 0.8, w = 0.12;
+    const pt = (up, back, rad) => [p[0] - ty * up - tx * back, p[1] + tx * up - ty * back, 0, rad];
+    return curve([pt(-0.6 * w, 0, w), pt(0.5 * len, 0.14 * len, 0.62 * w), pt(len, 0.5 * len, 0.012)], 3);
+  });
+})();
+/** いちばん近いとげまでの距離と、根もとからの割合 */
+const sdRidge = (px, py, az) => {
+  let best = [9, 0];
+  if (az > 0.5) return best;
+  for (const c of RIDGE) {
+    const a = c[0], e = c[c.length - 1];
+    if (Math.hypot(px - a[0], py - a[1]) > Math.hypot(e[0] - a[0], e[1] - a[1]) + a[3] + 0.35) continue;
+    const q = sdCurve(px, py, az, c);
+    if (q[0] < best[0]) best = q;
+  }
+  return best;
+};
+const BOX_BODY = [-9.1, 1.4, -1.75, 8.0, 12.2, 1.75];
 
 function sdBody(px, py, pz, az) {
   const far = boxDist(px, py, pz, BOX_BODY);
   if (far > 1) return far;
   let d = BODY.query(px, py, pz);
-  if (d > 0.9) return d;
+  if (d > 1.1) return d;
   if (px < 1.6) {
     d = smin(d, sdMuscle(px, py, az, [-1.3, 4.38, 0.5], [1.3, 4.86, 0.72], 0.26, 0.25), 0.26);
     if (px < 1) d = smin(d, sdMuscle(px, py, az, [-4.0, 3.02, 0.22], [0.15, 2.95, 0.56], 0.55, 0.32), 0.34);
@@ -53,15 +87,15 @@ function sdBody(px, py, pz, az) {
     d = smin(d, sdMuscle(px, py, az, [3.05, 4.95, 0.6], [5.3, 7.9, 0.26], 0.33, 0.22), 0.3);
     d = smin(d, sdMuscle(px, py, az, [3.5, 3.9, 0.55], [5.5, 7.4, 0.24], 0.4, 0.25), 0.3);
   }
-  return d;
+  return smin(d, sdRidge(px, py, az)[0], 0.06);
 }
 
 // ============================================================
 // 頭：広い口先と、目の前でもり上がるひたい
 // ============================================================
 const JOINT = [0.05, -0.05];
-export const GAPE = 0.13;
-const HEAD = { o: [7.36, 11.3], tilt: -0.36, k: 1.18, joint: JOINT, gape: GAPE };
+export const GAPE = 0.34;
+const HEAD = { o: [7.36, 11.3], tilt: -0.36, k: 1.5, joint: JOINT, gape: GAPE };
 const { toHead, fromHead, dirFromHead, toJaw, fromJaw, toMiddle } = headFrame(HEAD);
 const UPPER = upperLoft([
   // u, てっぺん, 横幅, くちびる, 角ばり
@@ -91,7 +125,7 @@ const LOWER = lowerLoft([
   [-0.07, -0.05, 0.142, -0.195],
 ]);
 const NOSTRIL = [0.725, 0.086, 0.118];
-const BOX_HEAD = [7.0, 10.5, -0.35, 8.65, 11.95, 0.35];
+const BOX_HEAD = [6.9, 10.0, -0.42, 9.0, 12.2, 0.42];
 
 function sdSkull(u, v, pz, az) {
   let up = UPPER.query(u, v, pz);
@@ -101,7 +135,7 @@ function sdSkull(u, v, pz, az) {
   up = smax(up, -sdEllipsoid(u, v, az, [0.47, 0.13, 0.19], [0.1, 0.045, 0.035]), 0.05);
   return up;
 }
-const EYE = makeEye((u, v, z) => sdSkull(u, v, z, z), { u: 0.262, v: 0.168, axis: [0.2, 0.02, 0.98], r: 0.043, sink: 0.012, open: 1.2, wide: 0.86 });
+const EYE = makeEye((u, v, z) => sdSkull(u, v, z, z), { u: 0.262, v: 0.168, axis: [0.2, 0.02, 0.98], r: 0.047, sink: 0.006, open: 1.05, wide: 0.98, slant: -0.42 });
 
 function sdHeadLocal(u, v, pz, az) {
   let up = sdSkull(u, v, pz, az);
@@ -113,12 +147,17 @@ function sdHeadLocal(u, v, pz, az) {
   let lo = LOWER.query(ju, jv, pz);
   if (lo < 0.3) {
     lo = smin(lo, sdMuscle(ju, jv, pz, [0.15, -0.03, 0], [0.7, -0.035, 0], 0.024, 0.06), 0.015);
+    lo = smin(lo, sdEllipsoid(ju, jv, pz, [0.47, 0.012, 0], [0.27, 0.036, 0.075]), 0.012); // 舌
     lo = smin(lo, sdEllipsoid(ju, jv, az, [0.12, -0.08, 0.13], [0.13, 0.1, 0.045]), 0.05);
   }
   let d = smin(up, lo, mix(0.075, 0.006, smoothstep(0.36, 0.5, u)));
   const [mu, mv] = toMiddle(u, v);
   d = smin(d, sdEllipsoid(mu, mv, az, [0.27, -0.015, 0.13], [0.15, 0.075, 0.035]), 0.045);
-  return u > 0.05 && u < 0.48 ? EYE.carve(d, u, v, az) : d;
+  if (u <= 0.05 || u >= 0.48) return d;
+  d = EYE.carve(d, u, v, az);
+  // 眉のひさし：前が下がった、するどい目つきにする
+  const [ex, ey, ez] = EYE.local(u, v, az), k = EYE.k;
+  return Math.hypot(ex, ey, ez) < 0.2 * k ? smin(d, sdMuscle(ex / k, ey / k, ez / k, [0.1, 0.02, 0.034], [-0.1, 0.05, 0.032], 0.024, 0.027) * k, 0.016 * k) : d;
 }
 const sdHead = (px, py, pz) => {
   const far = boxDist(px, py, pz, BOX_HEAD);
@@ -218,18 +257,23 @@ export function sdf(px, py, pz) {
 }
 
 // ============================================================
-// 色：青みがかった灰色。のどとおなかは明るい
+// 色：黒い体に、赤いしま。のどとおなかは明るい
 // ============================================================
+/** 日なたでも黒く見えるように、皮ふのてかりを弱める */
+export const SHEEN = 0.3;
 const PAL = {
-  back: [0.06, 0.082, 0.1], flank: [0.135, 0.172, 0.192], belly: [0.45, 0.41, 0.325], band: [0.04, 0.052, 0.064], warm: [0.19, 0.18, 0.145], foot: [0.21, 0.195, 0.17],
-  hoof: [0.33, 0.285, 0.235], face: [0.145, 0.178, 0.195], lip: [0.28, 0.27, 0.235], lid: [0.15, 0.145, 0.145], mouth: [0.36, 0.19, 0.18],
+  back: [0.024, 0.021, 0.022], flank: [0.045, 0.037, 0.035], belly: [0.3, 0.23, 0.17], band: [0.55, 0.075, 0.016], warm: [0.2, 0.055, 0.022], foot: [0.09, 0.08, 0.075],
+  hoof: [0.33, 0.285, 0.235], face: [0.05, 0.042, 0.04], lip: [0.35, 0.15, 0.08], lid: [0.15, 0.145, 0.145], mouth: [0.42, 0.16, 0.15], spineRoot: [0.3, 0.12, 0.06], spineTip: [0.85, 0.62, 0.35],
 };
 export function paint([px, py, pz]) {
   const az = Math.abs(pz);
   if (sdHooves(px, py, az) < 0.008) return { rgb: lerp3(PAL.hoof, [0.42, 0.37, 0.31], 0.4 * fbm3(px * 18, py * 7, pz * 18, 2)), wet: 0.15, scale: 0, wrinkle: 0.12 };
-  const hide = hideColor(px, py, pz, BODY, PAL, { ...HIDE, bands: 1.5, bandDepth: 0.8, warm: 0.45 });
+  const hide = hideColor(px, py, pz, BODY, PAL, { ...HIDE, bands: 2.8, bandDepth: 1, warm: 0.4 });
   const { a, n1, n2, n3 } = hide;
   let { c } = hide, wet = 0, scale = 1, face = 0;
+  const [rd, rt] = sdRidge(px, py, az), spine = smoothstep(0.03, 0.005, rd) * smoothstep(0.12, 0.25, rt);
+  c = lerp3(c, lerp3(PAL.spineRoot, PAL.spineTip, rt), spine);
+  scale *= 1 - spine;
   if (boxDist(px, py, pz, BOX_HEAD) <= 0) {
     const [u, v, , ha] = toHead(px, py, pz), [ju, jv] = toJaw(u, v), [, mv] = toMiddle(u, v), upper = mv > -0.035;
     face = smoothstep(-0.16, 0.05, u);
@@ -239,7 +283,7 @@ export function paint([px, py, pz]) {
     q = lerp3(q, PAL.band, 0.45 * smoothstep(0.54, 0.68, fbm3(px * 6 + 8, py * 6, pz * 6, 3)));
     q = lerp3(q, PAL.lid, 0.6 * smoothstep(0.062, 0.038, Math.hypot(...EYE.local(u, v, ha))));
     const lip = upper ? UPPER.point(6, clamp(u, -0.1, 0.86)) : LOWER.point(2, clamp(ju, -0.06, 0.83));
-    const inside = u > 0.38 && u < 0.83 ? smoothstep(0, -0.012, ha - lip[0]) * (upper ? smoothstep(0.03, 0.012, v - lip[1]) : smoothstep(-0.03, -0.012, jv - lip[1])) : 0;
+    const inside = u > 0.38 && u < 0.83 ? smoothstep(0, -0.012, ha - lip[0]) * (upper ? smoothstep(0.075, 0.05, v - lip[1]) : smoothstep(-0.075, -0.05, jv - lip[1])) : 0;
     q = lerp3(q, PAL.mouth, inside);
     q = lerp3(q, [0.05, 0.04, 0.035], smoothstep(0.03, 0.014, Math.hypot((u - NOSTRIL[0]) * 0.6, v - NOSTRIL[1])) * smoothstep(0.008, -0.004, ha - NOSTRIL[2]) * smoothstep(0.05, 0.07, ha));
     wet = Math.max(0.6 * inside * face, 0.5 * smoothstep(EYE.r + 0.008, EYE.r + 0.003, Math.hypot(...EYE.local(u, v, ha))));
@@ -265,21 +309,33 @@ export const skin = quadSkin({
   },
   headGate: (u) => smoothstep(-0.22, 0.03, u),
   jawOf: (u, v) => {
-    const [ju, jv] = toJaw(u, v), ang = Math.atan2(v - JOINT[1], Math.max(u - JOINT[0], 0.02)) + GAPE / 2;
-    return ju > -0.04 && jv > -0.32 ? smoothstep(0.07, -0.07, ang) * smoothstep(0.03, 0.2, ju) : 0;
+    // くちびるの線は、口のおくほど口のまん中より上にあるので、分かれ目もずらす
+    const [ju, jv] = toJaw(u, v), ang = Math.atan2(v - JOINT[1], Math.max(u - JOINT[0], 0.02)) + GAPE / 2, mid = 0.075 / Math.max(ju, 0.2);
+    return ju > -0.04 && jv > -0.32 ? smoothstep(mid + 0.07, mid - 0.07, ang) * smoothstep(0.03, 0.2, ju) : 0;
   },
   hind: { joints: LEG, widths: [0.4, 0.22], root: [-0.9, 0.75], dir: [0.3, 0.95] },
   fore: { joints: ARM, widths: [0.34, 0.2], root: [-0.75, 0.6], dir: [-0.2, 0.97] },
 });
 
-export const TEETH = [];
+/** 歯：葉をはさんで切る、短いへらの形。口の前のほうに並ぶ */
+export const TEETH = [true, false].flatMap((up) => {
+  const loft = up ? UPPER : LOWER, place = up ? fromHead : fromJaw, side = up ? -1 : 1, front = up ? 0.845 : 0.805;
+  return Array.from({ length: 9 }, (_, i) => front - 0.32 * (i / 8) ** 1.25).flatMap((u, i) => {
+    const [z, v] = loft.point(up ? 6 : 2, u);
+    return [1, -1].map((s) => {
+      const at = (h, back = 0) => place(u - back, v + side * h, s * z * 0.93), base = at(-0.03), tip = at(0.05, 0.004), toBack = at(-0.03, 1);
+      const len = 0.03 + (0.03 - 0.0015 * i) * (0.9 + 0.2 * rand(i, s + (up ? 5 : 9)));
+      return { bone: up ? "head" : "jaw", base, dir: norm3(tip.map((x, c) => x - base[c])), bend: norm3(toBack.map((x, c) => x - base[c])), length: len * HEAD.k, radius: 0.0165 * HEAD.k, side: s };
+    });
+  });
+});
 export const EYES = [1, -1].map((s) => {
   const flip = ([a, b, c]) => [a, b, s * c];
-  return { center: flip(fromHead(...EYE.c)), axis: flip(dirFromHead(EYE.axis)), up: flip(dirFromHead(EYE.up)), radius: EYE.r * HEAD.k };
+  return { center: flip(fromHead(...EYE.c)), axis: flip(dirFromHead(EYE.axis)), up: flip(dirFromHead(EYE.up)), radius: EYE.r * HEAD.k * 0.985, iris: { inner: [0.95, 0.5, 0.035], outer: [0.55, 0.13, 0.008] }, slit: true };
 });
 export const REGIONS = [
-  { name: "face", min: [7.02, 10.5, -0.34], max: [8.65, 11.95, 0.34], h: 0.0085, slack: 3 },
+  { name: "face", min: [6.95, 10.0, -0.42], max: [9.0, 12.2, 0.42], h: 0.0085, slack: 3 },
   { name: "feet", min: [-0.6, -0.03, -1.5], max: [3.8, 0.75, 1.5], h: 0.015 },
-  { name: "neck", min: [2.7, 5.6, -1.2], max: [7.9, 11.7, 1.2], h: 0.018 },
-  { name: "body", min: [-8.8, 0.6, -1.65], max: [5.6, 6.2, 1.65], h: 0.021 },
+  { name: "neck", min: [2.4, 5.6, -1.4], max: [8.1, 12.2, 1.4], h: 0.018 },
+  { name: "body", min: [-9.1, 0.6, -1.85], max: [5.8, 6.8, 1.85], h: 0.021 },
 ];

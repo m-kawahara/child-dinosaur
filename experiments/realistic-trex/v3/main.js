@@ -86,8 +86,8 @@ const DINO_VIEWS = {
     front: { pos: [19, 1.9, 0.01], target: [0, 1.7, 0], fov: 12 },
     rear34: { pos: [-11, 3.0, 11], target: [-0.6, 1.7, 0], fov: 20 },
     top: { pos: [-0.2, 26, 0.02], target: [-0.2, 0, 0], fov: 11 },
-    head: { pos: [3.35, 1.3, 5], target: [3.25, 1.12, 0], fov: 14 },
-    head34: { pos: [6.2, 1.5, 2.9], target: [3.2, 1.12, 0], fov: 14 },
+    head: { pos: [3.45, 1.3, 5], target: [3.35, 1.12, 0], fov: 18 },
+    head34: { pos: [6.2, 1.5, 2.9], target: [3.3, 1.12, 0], fov: 18 },
     foot: { pos: [3.8, 0.9, 4.2], target: [0.8, 0.5, 0.4], fov: 24 },
   },
   pteranodon: {
@@ -125,16 +125,16 @@ const DINO_SHOTS = {
     portrait: { pos: [10.2, 1.75, 7.2], target: [3.75, 2.62, 0.1], fov: 20.5, focus: 9.3, aperture: 0.055 },
   },
   stegosaurus: {
-    hero: { pos: [9.6, 1.3, 10.4], target: [0.05, 1.66, 0], fov: 22.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
-    portrait: { pos: [7.4, 1.35, 6.6], target: [2.75, 1.35, 0.1], fov: 15, focus: 7.7, aperture: 0.05 },
+    hero: { pos: [9.6, 1.3, 10.4], target: [-0.1, 1.85, 0], fov: 24.5, focus: 12.4, aperture: 0.07, gap: 0.32, front: [[-0.95, 5.2, 1.0], [-0.7, 6.4, 0.7], [0.92, 6.0, 1.05], [1.05, 5.0, 0.9]], logs: [[-0.62, 1.5, 6, 0.3, 0.4]] },
+    portrait: { pos: [7.4, 1.35, 6.6], target: [2.6, 1.55, 0.1], fov: 17, focus: 7.6, aperture: 0.05 },
   },
   pteranodon: {
     hero: { pos: [9.2, 20.6, 7.6], target: [0.12, 23.82, 0.1], fov: 22.5, focus: 12.7, aperture: 0.05, gap: 9, trees: 60 },
-    portrait: { pos: [4.2, 23.0, 5.6], target: [0.72, 24.1, 0.15], fov: 17, focus: 6.4, aperture: 0.03, gap: 9, trees: 60 },
+    portrait: { pos: [4.2, 23.0, 5.6], target: [0.72, 24.3, 0.15], fov: 19, focus: 6.4, aperture: 0.03, gap: 9, trees: 60 },
   },
   brachiosaurus: {
-    hero: { pos: [21.5, 1.7, 20.5], target: [0.9, 6.15, 0], fov: 30, focus: 28.5, aperture: 0.07, gap: 0.3, front: [[-0.95, 8.0, 1.2], [-0.7, 10.0, 1.0], [0.92, 9.0, 1.3], [1.05, 7.0, 1.1]], logs: [[-0.55, 3.0, 9, 0.42, 0.4]] },
-    portrait: { pos: [12.6, 10.2, 13.6], target: [7.6, 10.85, 0.3], fov: 10, focus: 14, aperture: 0.06 },
+    hero: { pos: [21.5, 1.7, 20.5], target: [0.9, 6.4, 0], fov: 32, focus: 28.5, aperture: 0.07, gap: 0.3, front: [[-0.95, 8.0, 1.2], [-0.7, 10.0, 1.0], [0.92, 9.0, 1.3], [1.05, 7.0, 1.1]], logs: [[-0.55, 3.0, 9, 0.42, 0.4]] },
+    portrait: { pos: [12.6, 10.2, 13.6], target: [7.3, 10.5, 0.3], fov: 14, focus: 14, aperture: 0.06 },
   },
 };
 const MORNING_PLAIN = { wide: 2.2, open: [75, 120], haze: 0.42, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7), canopy: [0, 0.97] } };
