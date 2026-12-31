@@ -5,12 +5,14 @@ import type { Episode } from "./types";
 // 色は episode1 と同じ（3D の恐竜の色もこれに合わせてある）
 export const episode2: Episode = {
   id: "episode2",
+  thumbnail: "film/episode2/thumbnail.jpg",
   // 空白で行が分かれる（2行にする）
   title: "きょうりゅう おすもうたいかい！",
   voice: { speaker: 3, speed: 0.95, credit: "VOICEVOX:ずんだもん" },
   opening: {
     narration: "きょうりゅう おすもう たいかい！ きょうは ティラノサウルスと トリケラトプスが、おすもうで ちからくらべを するよ。",
     subtitle: "どっちが つよいかな？",
+    film: "film/episode2/opening.mp4",
   },
   dinos: [
     {
@@ -22,6 +24,7 @@ export const episode2: Episode = {
       accent: "#fbe29a",
       action: "roar",
       narration: "ひがしの かた、ティラノサウルス！ おおきな からだで、ちからでは まけないぞ。",
+      film: "film/episode2/trex.mp4",
     },
     {
       id: "triceratops",
@@ -32,6 +35,7 @@ export const episode2: Episode = {
       accent: "#fff1c9",
       action: "headbutt",
       narration: "にしの かた、トリケラトプス！ じまんの つのと えりまきで、ぐいぐい おすよ。",
+      film: "film/episode2/triceratops.mp4",
     },
   ],
   bout: {
@@ -60,5 +64,6 @@ export const episode2: Episode = {
     narration: "どっちも つよくて、かっこよかったね！ また いっしょに あそぼうね。ばいばーい！",
     title: "またね！",
     subtitle: "どっちも がんばったね",
+    film: "film/episode2/ending.mp4",
   },
 };

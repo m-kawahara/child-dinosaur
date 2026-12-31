@@ -99,7 +99,7 @@ npm run film               # 全部描いて、音と文字を重ね、書き出
 
 - できるもの：`out/episode1-realistic.mp4`（動画）と `out/episode1-realistic-thumb.png`（サムネイル）。`npm run render` の `out/episode1.mp4` は上書きしない
 - 何時間もかかる。とちゅうで止めても、もう一度 `npm run film` とすると、続きから始まる。描いているあいだは PC が自分から眠らないようにするが、ノート PC のふたは閉じない
-- だい2わ は `npm run film:2`（先に `npm run voice:2`）。取組だけがリアルな映像になり、`out/episode2-realistic.mp4` ができる
+- だい2わ は `npm run film:2`（先に `npm run voice:2`）。どの場面も、まわしをつけたリアルな映像になり、`out/episode2-realistic.mp4` ができる。オープニング・エンディング・サムネイルは、土俵の上の2ひき（`group.js` の `sumoOpening` など）
 - 一部だけ描き直す：`npm run film -- --parts=trex,ending`（書き出しは `npm run render`）。声の長さが変わった場面は、自分で気づいて描き直す。`experiments/` のプログラムを直したときは `--fresh` をつける
 - ほかの指定（大きさ・重ねる回数など）は `scripts/draw-film.mjs` のはじめに書いてある
 

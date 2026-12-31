@@ -5,7 +5,7 @@
 // sounds は make-film.mjs がつける音：steps 足音 [[時刻の並び, 大きさ], ...]、scrape 土をかく時刻、whoosh 風を切る音 [時刻, 大きさ]、flaps 羽ばたき、roars ほえ声
 import { trexMotion } from "./clip.js";
 import { biteTip, brachioBranch, brachioPose, chase, clearPath, FLAP, flightPath, flyBy, flyPose, stegoPose, trikeJolt, trikePose } from "./clips.js";
-import { GROUPS } from "./group.js";
+import { groupOf } from "./group.js";
 import { applyQuad, handheld, hold, mix, planTrip, ss, TAU, thud, track } from "./motion.js";
 import { applyFly, applyPose, restBall } from "./rig.js";
 
@@ -285,5 +285,6 @@ function pteranodon(m, b) {
   };
 }
 
-/** だい1わの場面と、みんながそろう映像 */
-export const FILMS = { trex, triceratops, brachiosaurus, stegosaurus, pteranodon, ...GROUPS };
+const DINOS = { trex, triceratops, brachiosaurus, stegosaurus, pteranodon };
+/** その回の、その場面を作る関数（恐竜1ぴきの場面か、みんながそろう映像） */
+export const filmOf = (episode, part) => groupOf(episode, part) ?? DINOS[part];

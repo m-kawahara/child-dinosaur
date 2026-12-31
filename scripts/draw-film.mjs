@@ -1,7 +1,7 @@
 // リアルな場面の映像を、はじめから終わりまで自動で作る。
 //   npm run film                      だい1わの全部：コマを描く → 音をつけてまとめる → 文字と声を重ねて書き出す
 //   npm run film -- --sample          場面ごとに 4 コマだけ描いて、全部でかかる時間を見積もる
-//   npm run film -- --episode=episode2  だい2わ（おすもうの取組だけがリアルな映像。ほかはかわいい絵のまま）
+//   npm run film -- --episode=episode2  だい2わ（おすもう）
 //   npm run film -- --parts=trex      一部だけ（コンマで区切る。書き出しはしない）
 // とちゅうで止めても、もう一度実行すると、描き終わったコマの続きから始める。
 // できるもの：public/film/<回>/*.mp4・thumbnail.jpg、out/<回>-realistic.mp4、out/<回>-realistic-thumb.png
@@ -51,7 +51,7 @@ const EPISODE_PARTS = [
 const lines = ["opening", ...episode.dinos.map((d) => d.id), ...(episode.bout ? BOUT_BEATS.map(boutVoiceKey) : []), "ending"];
 const silent = lines.filter((k) => !(k in read(`public/voice/${EPISODE}/durations.json`)));
 if (silent.length && !args["no-voice"]) stop(`ナレーションがまだありません（${silent.join("・")}）。先に npm run voice${EPISODE === "episode1" ? "" : ` -- --episode ${EPISODE}`} を実行してください（声の長さで、場面の長さが決まるため）`);
-for (const kind of new Set((typeof args.parts === "string" ? args.parts.split(",") : EPISODE_PARTS).flatMap(castOf))) {
+for (const kind of new Set((typeof args.parts === "string" ? args.parts.split(",") : EPISODE_PARTS).flatMap((part) => castOf(part, EPISODE)))) {
   const name = kind === "trex" ? "model" : kind;
   if (["bin", "json"].some((ext) => !existsSync(join(OUT, `${name}.${ext}`)))) {
     console.log(`体を作ります：${kind}`);

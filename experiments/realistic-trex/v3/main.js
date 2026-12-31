@@ -17,8 +17,8 @@
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
 import { CLIPS } from "./clips.js";
-import { filmBeats, FILMS } from "./films.js";
-import { castOf } from "./group.js";
+import { filmBeats, filmOf } from "./films.js";
+import { castOf, isSumo } from "./group.js";
 import { Engine } from "./engine.js";
 import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
@@ -321,9 +321,9 @@ async function main() {
     return Object.assign(m, { quad: Boolean(m.bones["finger.R"]), fly: Boolean(m.bones["wing1.R"]) });
   };
   // みんながそろう映像（group.js）では、出てくる恐竜を全部読む
-  const kinds = castOf(dino), loaded = await Promise.all(kinds.map(load)), trex = loaded[0];
+  const kinds = castOf(dino, q.get("film")), loaded = await Promise.all(kinds.map(load)), trex = loaded[0];
   trex.cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
-  if (dino === "bout") for (const [k, m] of Object.entries(trex.cast)) addMawashi(engine, tex, m, k);
+  if (isSumo(q.get("film"))) for (const [k, m] of Object.entries(trex.cast)) addMawashi(engine, tex, m, k);
   Object.assign(VIEWS, DINO_VIEWS[dino]);
   Object.assign(SHOTS, DINO_SHOTS[dino]);
   window.__t = { engine, trex, THREE };
@@ -346,7 +346,7 @@ async function main() {
   const room0 = room.focus ?? { radius: 7.6, depth: 40 };
   // 動画：film=episode1 なら、だい1わの場面（時間はサーバーが timeline.ts から計算する）。なければ、動きの試し映像
   const film = q.get("film"), beats = film && filmBeats(await fetch(`/film/${film}/${dino}.json`).then((r) => r.json()));
-  const make = q.has("clip") && (film ? (m) => FILMS[dino](m, beats) : CLIPS[dino]);
+  const make = q.has("clip") && (film ? (m) => filmOf(film, dino)(m, beats) : CLIPS[dino]);
   // ティラノの試し映像は clip.js、ほかの恐竜は clips.js、だい1わの場面は films.js
   let food;
   const clip = make

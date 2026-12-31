@@ -7,7 +7,7 @@ import { join } from "node:path";
 import * as THREE from "three";
 import { encode, root } from "./encode-lib.mjs";
 import { FPS, sceneTiming } from "./film.mjs";
-import { filmBeats, FILMS } from "./films.js";
+import { filmBeats, filmOf } from "./films.js";
 import { castOf } from "./group.js";
 import { low, make, readWav, soundTrack } from "./sound-lib.mjs";
 import { makeSkeleton } from "./trex.js";
@@ -32,9 +32,9 @@ const load = async (kind) => {
   skeleton.group.add(skeleton.list[0]);
   return skeleton;
 };
-const kinds = castOf(dino), loaded = await Promise.all(kinds.map(load));
+const kinds = castOf(dino, episode), loaded = await Promise.all(kinds.map(load));
 loaded[0].cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
-const film = FILMS[dino](loaded[0], filmBeats(timing)), { steps = [], scrape = [], whoosh = [], flaps = [], roars = [] } = film.sounds;
+const film = filmOf(episode, dino)(loaded[0], filmBeats(timing)), { steps = [], scrape = [], whoosh = [], flaps = [], roars = [] } = film.sounds;
 
 const track = soundTrack(film.seconds);
 for (const [times, gain] of steps) for (const t of times) if (t >= 0 && t < film.seconds) track.footstep(t, gain);
