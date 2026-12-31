@@ -252,9 +252,12 @@ const Banner: React.FC<{ n: number; t: QuestionTiming }> = ({ n, t }) => {
   );
 };
 
+/** 字幕の文字の大きさ。長いせりふは、右にはみ出さないように小さくする */
+const subtitleSize = (text: string) => Math.min(48, 1300 / [...text].reduce((w, c) => w + (c === " " ? 0.3 : c < "\u007f" ? 0.5 : 1), 0));
+
 const Subtitle: React.FC<{ text: string }> = ({ text }) => (
   <div style={{ position: "absolute", left: 470, width: 1440, bottom: 28, display: "flex", justifyContent: "center" }}>
-    <div style={{ fontFamily, fontWeight: 800, fontSize: 48, lineHeight: 1.3, color: INK, background: "#fff", border: `7px solid ${INK}`, borderRadius: 40, padding: "8px 40px 14px", whiteSpace: "nowrap" }}>{text}</div>
+    <div style={{ fontFamily, fontWeight: 800, fontSize: subtitleSize(text), lineHeight: 1.3, color: INK, background: "#fff", border: `7px solid ${INK}`, borderRadius: 40, padding: "8px 40px 14px", whiteSpace: "nowrap" }}>{text}</div>
   </div>
 );
 
