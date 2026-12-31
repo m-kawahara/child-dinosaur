@@ -421,7 +421,7 @@ const frondGeometry = (rise, droop, width, fold = 0.16) => {
  * plain … 恐竜がみんなそろう、広い野原にする。{ flat: まん中の平らな所の半径, grove: 遠くの林 [はじめ, 終わり]（カメラからの距離）, trees: 木の数,
  *          lanes: 恐竜が歩く道 [[x0, z0, x1, z1, はば], ...], volcano: 火山 [x, z, 高さ, すその広さ] }
  */
-export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear = [], eyes = [], plain, lane = [-9 * wide, 9 * wide] } = {}) {
+export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press = 2, wide = 1, tall = false, food, clear = [], eyes = [], plain, lane = [-9 * wide, 9 * wide], thicket } = {}) {
   FEET = feet;
   WIDE = wide;
   FLAT = plain?.flat ?? 1.6 * wide;
@@ -537,6 +537,11 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     const t = v.dir + v.half * side;
     plant(v.pos[0] + d * Math.cos(t), v.pos[1] + d * Math.sin(t), size, 14, 0.8, k);
   }
+
+  // 恐竜がかくれるしげみ（クイズ動画の quiz-forest.js）。ゆらせるように、どのシダがそうかを覚えておく
+  const loose = thicket && fronds.map((l) => l.length);
+  for (const [x, z, size, n, light] of thicket ?? []) plant(x, z, size, n, light);
+  if (loose) group.userData.thicket = loose.map((from, k) => ({ from, to: fronds[k].length }));
 
   const stone = () => new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: stoneFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble } } });
   const trunkG = new THREE.CylinderGeometry(0.72, 1.12, 1, 14, 5);
@@ -760,7 +765,8 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     g.computeVertexNormals();
     instanced(g, mat, items, true, map);
   });
-  shapes.forEach((g, i) => instanced(g, leafMat(fern[i % 2], 0.5), fronds[i], true, fern[i % 2]));
+  const ferns = shapes.map((g, i) => instanced(g, leafMat(fern[i % 2], 0.5), fronds[i], true, fern[i % 2]));
+  group.userData.thicket?.forEach((t, k) => (t.mesh = ferns[k]));
   if (RING) tawara(RING).forEach((g) => {
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: strawFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise } } }));
     group.add(mesh);

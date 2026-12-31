@@ -13,6 +13,13 @@
     "voice:2": "node scripts/generate-voice.mjs --episode episode2",
     "dinos": "node scripts/build-dinos.mjs",
     "cries": "node scripts/generate-cries.mjs",
+    "game": "node scripts/build-game.mjs",
+    "quiz": "remotion render quiz1 out/quiz1-raw.mp4 --crf=19 --audio-bitrate=256k && node scripts/master-quiz.mjs out/quiz1-raw.mp4 out/quiz1.mp4",
+    "quiz:thumbnail": "remotion still thumbnail-quiz1 out/quiz1-thumb.png",
+    "quiz:cards": "node scripts/cut-quiz-cards.mjs",
+    "quiz:forest": "node scripts/draw-quiz-forest.mjs",
+    "quiz:sounds": "node scripts/generate-quiz-sounds.mjs",
+    "quiz:voice": "node scripts/generate-quiz-voice.mjs",
     "film": "node scripts/draw-film.mjs",
     "film:2": "node scripts/draw-film.mjs --episode=episode2",
     "typecheck": "tsc --noEmit"

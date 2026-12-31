@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>恐竜の声当てゲーム</title>
+<meta name="claude:search" content="恐竜の声当てゲーム。しげみに隠れた恐竜の鳴き声を聞いて、どの恐竜かをカードから選ぶ、小さな子ども向けのクイズ。ティラノサウルスなど5ひきの3D恐竜が、口を動かして鳴く。シール絵本ふうの明るい見た目で、難しさは3段階。A dinosaur sound guessing quiz for young children.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap">
+<style>
+/* 色は動画（src/components/Background.tsx）と同じ。昼の絵本なので、暗いテーマでも同じ色で見せる */
+:root{color-scheme:light;--ink:#3a3150;--sky:#8fd3f7;--sand:#f0cd88;--sun:#ffd95a;--red:#ff7b54}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:800 17px/1.4 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;padding:0;border:0;background:none}
+button:focus-visible{outline:5px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+#world{position:fixed;inset:0;width:100%;height:100%}
+#sun{transform:translate(1070px,335px)}
+@media(orientation:portrait){#sun{transform:translate(770px,330px)}body:has(#home:not([hidden])) #sun{display:none}}
+body:has(#home:not([hidden])) #smoke{display:none}
+main{position:relative;height:100%;display:flex;flex-direction:column}
+.pill{min-height:48px;padding:6px 20px 8px;border:4px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 5px 0 var(--ink)}
+.pill:active,.card:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+
+.halo{-webkit-text-stroke:7px #fff;paint-order:stroke fill;stroke-linejoin:round}
+
+/* 恐竜の絵：7 コマ × 2 段 */
+.dino{display:block;aspect-ratio:1;background-size:700% 200%;background-repeat:no-repeat}
+
+/* さいしょと さいご */
+#home{align-items:center;justify-content:space-between;padding:clamp(14px,4vh,44px) 16px clamp(18px,4vh,40px);text-align:center}
+h1{margin:0;font-size:clamp(44px,min(13vw,12vh),104px);line-height:1.1;letter-spacing:.03em}
+h1 span{display:inline-block;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-shadow:0 .09em 0 var(--ink)}
+h1 span:nth-child(odd){transform:rotate(-5deg)}h1 span:nth-child(even){transform:rotate(5deg) translateY(.05em)}
+#sub{word-break:keep-all;text-wrap:balance;margin:10px 0 0;font-size:clamp(17px,2.6vh,24px)}
+#line{display:flex;justify-content:center;gap:12px;width:min(100%,1080px);flex-wrap:wrap;--n:5;--w:210px;--h:30vh}
+#levels{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+#levels .pill{font-size:clamp(20px,3vh,28px);padding:8px 26px 11px}
+#levels small{display:block;font-size:14px;line-height:1.2}
+#foot{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;font-size:14px;margin:14px 0 0}
+#foot .pill{border-width:3px;box-shadow:0 3px 0 var(--ink);min-height:44px;padding:4px 16px 6px;font-size:15px}
+
+/* もんだい */
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px 0;position:relative;z-index:3}
+#eggs{display:flex;gap:6px}
+#eggs svg{width:clamp(28px,8vw,40px);display:block}
+#stage{flex:1;position:relative;min-height:0}
+#ask{position:absolute;left:0;right:0;top:6px;text-align:center;z-index:3;pointer-events:none}
+#ask .nb{display:inline-block}
+#ask>span{display:inline-block;background:#fff;border:4px solid var(--ink);border-radius:24px;padding:4px 22px 7px;font-size:clamp(20px,min(6vw,4.4vh),34px);line-height:1.25}
+#ask small{display:block;font-size:max(14px,.56em)}
+#spot{position:absolute;left:50%;bottom:4%;--s:min(86vw,calc(100% - 84px),560px);height:calc(100% - 84px);aspect-ratio:1;max-width:92vw;transform:translateX(-50%)}
+#spot>.dino{position:absolute;left:0;right:0;bottom:0;margin:auto;width:100%;opacity:0;transform:translateY(20%) scale(.5);transform-origin:50% 100%}
+.open #spot>.dino{opacity:1;transform:none;transition:transform .5s cubic-bezier(.3,1.7,.5,1),opacity .12s}
+#bush{position:absolute;inset:auto -4% -3%;width:108%;display:block}
+#bush svg{width:100%;display:block;overflow:visible}
+#bl,#br{transition:transform .5s ease-in,opacity .5s}
+@media(max-width:620px),(max-height:520px){.open #spot>.dino{transform:translateY(-20%) scale(.84)}}
+.open #bl{transform:translateX(-90%);opacity:0}.open #br{transform:translateX(90%);opacity:0}
+.open #eyes,.open #spk{opacity:0}
+.open #bush{pointer-events:none}
+.cry #bl,.cry #br{animation:rustle .16s infinite alternate}
+@keyframes rustle{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
+.wave{opacity:0}.cry .wave{animation:wave .7s infinite}.cry .wave+.wave{animation-delay:.2s}
+@keyframes wave{40%{opacity:1}}
+#next{position:absolute;right:14px;bottom:14px;z-index:4;font-size:clamp(22px,3.4vh,30px);background:var(--sun);padding:8px 26px 11px;animation:pop .4s cubic-bezier(.3,1.7,.5,1)}
+@keyframes pop{from{transform:scale(0)}}
+
+#tray{position:relative;z-index:2;background:var(--sand);border-top:5px solid var(--ink);padding:14px 12px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.card{position:relative;width:min(var(--w),calc((100% - 12px*(var(--n) - 1))/var(--n)));border:4px solid var(--ink);border-radius:22px;background:var(--c);box-shadow:0 6px 0 var(--ink);padding:4px 4px 6px;overflow:hidden;container-type:inline-size}
+.card .dino{width:min(100%,var(--h));margin:auto}
+.card b{display:block;font-size:min(12.4cqw,19px);line-height:1.25;white-space:nowrap;letter-spacing:-.04em}
+.card.no{background:#e4d9c4;animation:shake .4s}.card.no.done .dino{opacity:.4}
+.card.yes{outline:7px solid #fff}
+@keyframes shake{25%{transform:translateX(-9px)}50%{transform:translateX(9px)}75%{transform:translateX(-5px)}}
+#tray[data-n="2"]{--n:2;--w:300px;--h:27vh}#tray[data-n="3"]{--n:3;--w:260px;--h:24vh}#tray[data-n="5"]{--n:5;--w:210px;--h:21vh}
+@media(max-width:620px){#tray[data-n="5"]{--n:3;--h:13vh;gap:10px}
+  #line{--n:3;--h:14vh}}
+/* 横向きのスマホは、左に しげみ、右に カード */
+@media(orientation:landscape) and (max-height:520px){
+  #play .cols{flex-direction:row}
+  #tray{width:48%;border-top:0;border-left:5px solid var(--ink);align-content:center;padding:8px;gap:8px;margin-top:-68px;padding-top:62px}
+  #tray[data-n]{--h:27vh}#tray[data-n="2"]{--h:46vh}#tray[data-n="3"]{--n:2}#tray[data-n="5"]{--n:3;--h:22vh}
+  h1{font-size:40px}#line{width:84%;--h:32vh;gap:8px}#home{padding-block:8px 10px}#sub{margin:2px 0 0;font-size:15px}#levels .pill{font-size:18px;padding:3px 20px 6px}#foot{margin-top:8px}
+}
+.cols{flex:1;display:flex;flex-direction:column;min-height:0}
+#play{height:100%;display:flex;flex-direction:column}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+#fx i{position:absolute;top:-30px;width:16px;height:22px;border:3px solid var(--ink);border-radius:5px;animation:fall 2.2s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(700deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#fx{display:none}}
+</style>
+</head>
+<body>
+<svg id="world" viewBox="0 0 1200 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#3a3150" stroke-width="5" stroke-linejoin="round">
+  <rect x="-10" y="-10" width="1220" height="1020" fill="#8fd3f7" stroke="none"/>
+  <rect x="-10" y="430" width="1220" height="600" fill="#fff" opacity=".3" stroke="none"/>
+  <g id="sun"><circle r="82" fill="#ffb938" stroke-dasharray="26 17" stroke-width="22" stroke="#ffb938"/><circle r="66" fill="#ffd95a"/><g stroke="none" fill="#3a3150"><circle cx="-22" cy="-8" r="7"/><circle cx="22" cy="-8" r="7"/></g><g stroke="none" fill="#ff8fa8" opacity=".7"><circle cx="-39" cy="15" r="9"/><circle cx="39" cy="15" r="9"/></g><path d="M-20 17Q0 34 20 17" fill="none" stroke-linecap="round"/></g>
+  <g fill="#fff"><path id="cl" d="M-110 30Q-140-10-90-25Q-80-75-20-65Q20-105 70-60Q130-70 125-15Q160 10 120 35Z" transform="translate(330 170) scale(.7)"/><use href="#cl" x="1100" y="190"/><use href="#cl" x="-240" y="310"/></g>
+  <path d="M190 700L400 390H480L700 700Z" fill="#b49bd0"/><path d="M400 390H480L467 436Q450 420 440 444Q428 420 413 436Z" fill="#ff7b54"/>
+  <g id="smoke" fill="#f4f0f8"><circle cx="440" cy="355" r="24"/><circle cx="462" cy="305" r="32"/><circle cx="440" cy="245" r="40"/></g>
+  <path d="M-10 690Q200 540 460 660T900 620T1210 600V1010H-10Z" fill="#9ad67f"/>
+  <path d="M-10 740Q330 690 640 735T1210 710V1010H-10Z" fill="#b5e07c"/>
+  <g id="palm" transform="translate(985 775)"><path d="M-12 0Q-5-125 8-250H25Q10-125 12 0Z" fill="#c48a52"/><g fill="#4fae5c"><ellipse cx="-55" cy="-270" rx="82" ry="21" transform="rotate(20 16 -250)"/><ellipse cx="92" cy="-270" rx="82" ry="21" transform="rotate(-10 16 -250)"/><ellipse cx="-50" cy="-240" rx="82" ry="21" transform="rotate(-25 16 -250)"/><ellipse cx="86" cy="-236" rx="82" ry="21" transform="rotate(32 16 -250)"/><ellipse cx="60" cy="-290" rx="76" ry="20" transform="rotate(-52 16 -250)"/></g></g>
+  <use href="#palm" x="-820" y="25"/>
+  <path d="M-10 800Q300 785 600 800T1210 798V1010H-10Z" fill="#f0cd88"/>
+</svg>
+
+<main id="home">
+  <div><h1 id="title" aria-label="だれのこえ？"></h1><p id="sub" class="halo"></p></div>
+  <div id="line"></div>
+  <div>
+    <div id="levels"></div>
+    <div id="foot"><button class="pill" id="talk"></button><span class="halo">おとが でないときは マナーモードを きってね</span></div>
+  </div>
+</main>
+
+<main id="play" hidden>
+  <header><button class="pill" id="back">おわる</button><div id="eggs" role="img"></div></header>
+  <div class="cols">
+    <div id="stage">
+      <div id="ask" aria-live="polite"><span></span></div>
+      <div id="spot">
+        <div class="dino" id="hero"></div>
+        <button id="bush" aria-label="もういちど こえを きく">
+          <svg viewBox="0 0 540 400" stroke="#3a3150" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
+            <g id="br"><path d="M262 396H500Q556 372 518 312Q556 248 484 218Q492 142 412 146Q390 66 314 92Q290 58 262 78Z" fill="#5cba66"/><path d="M434 330q22-30 46 0M384 226q22-30 46 0M330 340q22-30 46 0" fill="none" stroke="#3a8a49" stroke-linecap="round"/></g>
+            <g id="bl"><path d="M280 396H40Q-14 372 22 312Q-16 248 56 218Q48 142 128 146Q150 66 226 92Q250 60 284 76Q326 124 288 180Q328 246 286 306Q322 356 280 396Z" fill="#4fae5c"/><path d="M60 330q22-30 46 0M120 232q22-30 46 0M170 340q22-30 46 0" fill="none" stroke="#3a8a49" stroke-linecap="round"/></g>
+            <g id="eyes"><ellipse cx="225" cy="160" rx="23" ry="27" fill="#fff"/><ellipse cx="315" cy="160" rx="23" ry="27" fill="#fff"/><g fill="#3a3150" stroke="none"><circle cx="228" cy="164" r="13"/><circle cx="312" cy="164" r="13"/></g><g fill="#fff" stroke="none"><circle cx="233" cy="158" r="5"/><circle cx="317" cy="158" r="5"/></g></g>
+            <g id="spk"><circle cx="270" cy="290" r="72" fill="#ffd95a"/><path d="M228 272h22l30-26v88l-30-26h-22z" fill="#3a3150"/><path d="M294 270q14 20 0 40M311 256q26 34 0 68" fill="none" stroke-width="9" stroke-linecap="round"/></g>
+            <g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"><path class="wave" d="M56 130Q80 70 136 46M484 130Q460 70 404 46"/><path class="wave" d="M6 112Q40 26 116-6M534 112Q500 26 424-6"/></g>
+          </svg>
+        </button>
+      </div>
+      <button class="pill" id="next" hidden>つぎへ</button>
+    </div>
+    <div id="tray"></div>
+  </div>
+</main>
+<div id="fx" aria-hidden="true"></div>
+
+<script>
+{
+// npm run game が、ここに恐竜の絵と声を入れる（scripts/build-game.mjs）
+const ASSETS = /*ASSETS*/{};
+
+// 名前と豆知識は src/data/episode1.ts と同じ
+const DINOS = [
+  { id: "trex", name: "ティラノサウルス", cry: "ガオーッ！", fact: "おおきな くちの おうさま", card: "#d9f3da" },
+  { id: "triceratops", name: "トリケラトプス", cry: "フンッ、ブモォー！", fact: "つのが 3ぼん", card: "#ffe6cc" },
+  { id: "brachiosaurus", name: "ブラキオサウルス", cry: "ボオォーン！", fact: "くびが とっても ながい", card: "#d8edff" },
+  { id: "stegosaurus", name: "ステゴサウルス", cry: "フゴッ、フゴッ！", fact: "せなかに いたが いっぱい", card: "#ecdcf8" },
+  { id: "pteranodon", name: "プテラノドン", cry: "クワッ、クワーッ！", fact: "そらを とぶ", card: "#ffe0ea" },
+];
+const LEVELS = [
+  { n: 2, name: "かんたん", note: "2ひきから えらぶ" },
+  { n: 3, name: "ふつう", note: "3びきから えらぶ" },
+  { n: 5, name: "むずかしい", note: "5ひきから えらぶ" },
+];
+const COLORS = ["#ff7b54", "#ffb938", "#5cc46b", "#4aa8e8", "#b58ad6", "#f08fb0"];
+const CRY_FRAMES = 12;
+
+const $ = (id) => document.getElementById(id);
+const byId = (id) => DINOS.find((d) => d.id === id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const shuffle = (a) => {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+// ---- 絵 ----
+const sheets = document.createElement("style");
+sheets.textContent = DINOS.map((d) => `.${d.id}{background-image:url(${ASSETS[d.id]?.sheet})}`).join("");
+document.head.append(sheets);
+const frame = (el, i) => (el.style.backgroundPosition = `${((i % 7) / 6) * 100}% ${i > 6 ? 100 : 0}%`);
+const dinoHtml = (id) => `<span class="dino ${id}" style="background-position:0 0"></span>`;
+// ときどき まばたき
+setInterval(() => {
+  const all = [...document.querySelectorAll(".dino:not([data-busy])")].filter((e) => e.offsetParent);
+  const el = all[Math.floor(Math.random() * all.length)];
+  if (!el) return;
+  frame(el, 1);
+  setTimeout(() => el.dataset.busy || frame(el, 0), 140);
+}, 1100);
+
+// ---- 音 ----
+let ctx;
+const buffers = {};
+const unlock = () => {
+  if (!ctx) {
+    try {
+      // iPhone のマナーモードでも鳴るように（対応している版だけ）
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      for (const d of DINOS) {
+        const bytes = Uint8Array.from(atob(ASSETS[d.id].cry.split(",")[1]), (c) => c.charCodeAt(0));
+        buffers[d.id] = new Promise((ok, ng) => ctx.decodeAudioData(bytes.buffer, ok, ng)).catch(() => null);
+      }
+    } catch { ctx = null; }
+  }
+  if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+};
+addEventListener("pointerdown", unlock, true);
+addEventListener("click", unlock, true);
+
+let stopNow = () => {};
+/** 鳴く。el があれば、その絵の口が動く。おわったら（または、とめられたら）もどる */
+const cry = async (id, el) => {
+  stopNow();
+  let live = true;
+  let src, done;
+  const finished = new Promise((r) => (done = r));
+  stopNow = () => {
+    if (!live) return;
+    live = false;
+    try { src?.stop(); } catch {}
+    if (el) { delete el.dataset.busy; frame(el, 0); }
+    done();
+  };
+  const stop = stopNow;
+  if (el) el.dataset.busy = 1;
+  const buffer = await buffers[id];
+  if (!live) return;
+  if (buffer) {
+    src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.start();
+  }
+  const seconds = ASSETS[id].seconds;
+  const t0 = performance.now();
+  const tick = () => {
+    if (!live) return;
+    const p = (performance.now() - t0) / 1000 / seconds;
+    if (el) frame(el, p < 1 ? 2 + Math.floor(p * CRY_FRAMES) : 0);
+    // 口がとじたあとも、ひびきが のこる
+    if (p < 1) requestAnimationFrame(tick);
+    else setTimeout(() => { if (live) { live = false; if (el) delete el.dataset.busy; done(); } }, 350);
+  };
+  tick();
+  return finished;
+};
+const beep = (notes, type = "triangle", vol = 0.16) => {
+  if (!ctx) return;
+  for (const [at, hz, len] of notes) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
+    o.type = type; o.frequency.value = hz;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
+  }
+};
+const chime = () => beep([[0, 784, 0.25], [0.11, 988, 0.25], [0.22, 1175, 0.3], [0.33, 1568, 0.6]]);
+const boop = () => beep([[0, 330, 0.18], [0.14, 262, 0.28]], "sine", 0.22);
+
+// ---- よみあげ（字が よめない子のために。日本語の声が ない機械では だまる） ----
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let talk = store.get("dino-talk") !== "off";
+const synth = window.speechSynthesis;
+const jaVoice = () => synth?.getVoices().find((v) => /^ja/i.test(v.lang));
+jaVoice(); // 声の一覧は、いちど聞いておくと あとで入る
+const say = (text) => new Promise((ok) => {
+  const voice = talk && jaVoice();
+  if (!voice) return ok();
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice; u.lang = "ja-JP"; u.rate = 0.95; u.pitch = 1.3;
+  u.onend = u.onerror = ok;
+  setTimeout(ok, 4500);
+  synth.speak(u);
+});
+const drawTalk = () => { $("talk").textContent = `よみあげ：${talk ? "あり" : "なし"}`; $("talk").setAttribute("aria-pressed", talk); };
+$("talk").onclick = () => { talk = !talk; store.set("dino-talk", talk ? "on" : "off"); synth?.cancel(); drawTalk(); say("よみあげるよ"); };
+
+// ---- ゲーム ----
+/** 画面が変わるたびにふえる。前の画面の「つづき」を止めるため */
+let run = 0;
+let game = null;
+const quiet = () => { run++; stopNow(); synth?.cancel(); $("stage").classList.remove("cry"); return run; };
+
+const showHome = (ended) => {
+  const me = quiet();
+  $("play").hidden = true; $("home").hidden = false;
+  const title = ended ? "できたね！" : "だれのこえ？";
+  $("title").setAttribute("aria-label", title);
+  $("title").innerHTML = [...title].map((c, i) => `<span aria-hidden="true" style="color:${COLORS[i % 6]}">${c}</span>`).join("");
+  $("sub").textContent = ended
+    ? (ended.first === 5 ? "5もん ぜんぶ、いっかいで あてたよ！" : ended.first ? `5もんの うち ${ended.first}もん、いっかいで あてたよ！` : "さいごまで できたね！")
+    : "きょうりゅうを さわると なくよ";
+  $("line").innerHTML = DINOS.map((d) => `<button class="card" style="--c:${d.card}" data-id="${d.id}" aria-label="${d.name}の こえを きく">${dinoHtml(d.id)}<b>${d.name}</b></button>`).join("");
+  $("levels").innerHTML = LEVELS.map((l) => `<button class="pill" data-n="${l.n}">${l.name}<small>${l.note}</small></button>`).join("");
+  if (!ended) return;
+  confetti();
+  (async () => {
+    await say(`よくできました！ ${$("sub").textContent}`);
+    for (const b of $("line").children) {
+      if (me !== run) return;
+      await cry(b.dataset.id, b.firstChild);
+    }
+  })();
+};
+$("line").onclick = async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const me = quiet();
+  await cry(b.dataset.id, b.firstChild);
+  if (me === run) say(byId(b.dataset.id).name);
+};
+$("levels").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const n = +b.dataset.n;
+  let order = shuffle(DINOS.map((d) => d.id));
+  // つづけて遊ぶとき、さっきの さいごと同じ恐竜からは はじめない
+  if (game && order[0] === game.order[4]) order = [...order.slice(1), order[0]];
+  game = { n, at: 0, first: 0, order, choices: order.map((id) => shuffle([id, ...shuffle(DINOS.map((d) => d.id).filter((x) => x !== id)).slice(0, n - 1)])), missed: [], solved: false };
+  showQuestion();
+};
+
+const EGG = (c) => c
+  ? `<svg viewBox="0 0 40 48"><path d="M20 3C32 3 37 20 37 29A17 17 0 0 1 3 29C3 20 8 3 20 3Z" fill="${c}" stroke="#3a3150" stroke-width="4"/><path d="M11 27l7 7 12-14" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  : `<svg viewBox="0 0 40 48"><path d="M20 3C32 3 37 20 37 29A17 17 0 0 1 3 29C3 20 8 3 20 3Z" fill="#fff" stroke="#3a3150" stroke-width="4"/><g fill="#ffd9a0"><circle cx="14" cy="20" r="4"/><circle cx="26" cy="29" r="5"/><circle cx="14" cy="36" r="3"/></g></svg>`;
+const drawEggs = () => {
+  const n = game.at + (game.solved ? 1 : 0);
+  $("eggs").innerHTML = game.order.map((_, i) => EGG(i < n ? COLORS[i] : "")).join("");
+  $("eggs").setAttribute("aria-label", `5もんの うち ${n}もん できた`);
+};
+const ask = (text, small) => {
+  const s = $("ask").firstElementChild;
+  // 区切り（|）でだけ折り返す
+  s.innerHTML = text.split("|").map((t) => `<span class="nb">${t}</span>`).join("");
+  if (small) { const m = document.createElement("small"); m.textContent = small; s.append(m); }
+};
+const QUESTION = "だれの こえかな？";
+const answer = () => game.order[game.at];
+
+const mystery = async () => {
+  const me = run;
+  $("stage").classList.add("cry");
+  await cry(answer());
+  if (me === run) $("stage").classList.remove("cry");
+};
+const showQuestion = async (silent) => {
+  const me = quiet();
+  $("home").hidden = true; $("play").hidden = false;
+  $("fx").textContent = "";
+  $("next").hidden = !game.solved;
+  $("next").textContent = game.at === 4 ? "できた！" : "つぎへ";
+  const hero = $("hero");
+  hero.className = `dino ${answer()}`;
+  frame(hero, 0);
+  $("stage").className = game.solved ? "open" : "";
+  $("tray").dataset.n = game.n;
+  $("tray").innerHTML = game.choices[game.at].map((id) => {
+    const d = byId(id);
+    return `<button class="card${game.missed.includes(id) ? " no done" : ""}" data-id="${id}" style="--c:${d.card}">${dinoHtml(id)}<b>${d.name}</b></button>`;
+  }).join("");
+  drawEggs();
+  if (game.solved) return ask(`${byId(answer()).name}！`, byId(answer()).fact);
+  ask(QUESTION);
+  if (silent) return;
+  await wait(350);
+  if (me === run) await say(QUESTION);
+  if (me === run) mystery();
+};
+$("bush").onclick = () => { quiet(); ask(QUESTION); mystery(); };
+$("next").onclick = () => {
+  if (game.at === 4) return showHome(game);
+  game.at++; game.missed = []; game.solved = false;
+  showQuestion();
+};
+$("back").onclick = () => showHome();
+
+$("tray").onclick = async (e) => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  const d = byId(card.dataset.id);
+  const el = card.firstChild;
+  // あてたあとや、もう選んだカードは、声を聞くだけ
+  if (game.solved || game.missed.includes(d.id)) { quiet(); return cry(d.id, game.solved && d.id === answer() ? $("hero") : el); }
+  const me = quiet();
+  if (d.id === answer()) {
+    if (!game.missed.length) game.first++;
+    game.solved = true;
+    card.classList.add("yes");
+    $("stage").className = "open";
+    drawEggs();
+    ask(`せいかい！|${d.name}`, d.fact);
+    chime(); confetti();
+    $("next").hidden = false;
+    await wait(750);
+    if (me === run) await cry(d.id, $("hero"));
+    if (me === run) say(`せいかい！ ${d.name}。${d.fact}`);
+    return;
+  }
+  // まちがえても だいじょうぶ。えらんだ恐竜の声を聞かせて、もういちど
+  game.missed.push(d.id);
+  card.classList.add("no");
+  boop();
+  ask(`${d.name}は|「${d.cry}」`, "こえが ちがうみたい。もういちど！");
+  await wait(450);
+  if (me === run) await cry(d.id, el);
+  card.classList.add("done");
+  if (me === run) await say("こえが ちがうみたい。もういちど、きいてみよう");
+  if (me === run) await wait(400);
+  if (me === run) { ask(QUESTION); mystery(); }
+};
+
+const confetti = () => {
+  $("fx").innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${COLORS[i % 6]};animation-delay:${(Math.random() * 0.7).toFixed(2)}s"></i>`).join("");
+};
+
+drawTalk();
+addEventListener("visibilitychange", () => { if (document.hidden) quiet(); });
+// 新しい版に入れかわっても、とちゅうから つづけられるように
+const start = (saved) => {
+  if (saved?.playing && saved.game?.order?.length === 5) { game = saved.game; showQuestion(true); } else showHome();
+};
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ playing: !$("play").hidden, game }));
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
