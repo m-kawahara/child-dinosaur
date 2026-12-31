@@ -11,7 +11,9 @@ const json = (path) => readFile(new URL(path, pub), "utf8").then(JSON.parse, () 
 export async function sceneTiming(episodeId, dinoId) {
   const episode = (await import(`../../../src/data/${episodeId}.ts`))[episodeId];
   if (dinoId === "thumbnail") return episode.thumbnail && { key: dinoId, from: 0, duration: 1, voiceStart: 0, voiceFrames: 0, hasVoice: false, group: { arrive: 0, acts: [], cries: false } };
-  const { scenes } = buildTimeline(episode, await json(`voice/${episodeId}/durations.json`), FPS, await json("cries/cries.json"), clipFilesOf(episode));
+  const cries = await json("cries/cries.json");
+  const { scenes } = buildTimeline(episode, await json(`voice/${episodeId}/durations.json`), FPS, cries, clipFilesOf(episode));
   const scene = scenes.find((s) => s.key === dinoId);
+  if (scene?.beats) return episode.bout.film && { ...scene, cries: Boolean(cries.trex) };
   return (scene?.film || scene?.group) && scene;
 }

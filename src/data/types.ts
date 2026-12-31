@@ -59,6 +59,8 @@ export type Bout = {
   lines: Record<BoutBeat, string>;
   /** 場面ごとに画面に大きく出す文字 */
   captions?: Partial<Record<BoutBeat, string>>;
+  /** 取組をはじめから終わりまで写した、リアルな映像（恐竜の film と同じきまり。ないときは、かわいい絵の取組） */
+  film?: string;
 };
 
 export type Episode = {
@@ -137,6 +139,8 @@ export type SceneTiming = {
   hasVoice: boolean;
   /** 取組のシーン（key が "bout"）だけ。ナレーションは場面ごとにある */
   beats?: BeatTiming[];
+  /** 取組のシーンで、リアルな映像を使うとき true */
+  boutFilm?: boolean;
   /** 途中に「ほんもの」の映像をはさむシーンだけ（duration は映像のぶんも入れた長さ） */
   real?: RealTiming;
   /** リアルな映像を使うシーンだけ */

@@ -285,6 +285,26 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
+/** まわしの布：たてにおりたたんだすじと、こまかい織り目。uv は、はばの向きと、まわりの向き */
+export const clothFrag = /* glsl */ `
+${COMMON}
+varying vec3 vW, vN;
+varying vec2 vUv;
+uniform sampler2D uNoise;
+uniform vec3 uDye;
+void main() {
+  vec3 N = normalize(vN), V = normalize(uCam - vW);
+  if (dot(N, V) < 0.0) N = -N;
+  vec4 n = texture(uNoise, vUv * vec2(0.9, 0.35)), f = texture(uNoise, vUv * vec2(5.0, 6.0));
+  float fold = abs(fract(vUv.x * 4.0 + 0.12 * (n.g - 0.5)) - 0.5) * 2.0; // 4つ折りの、折り目
+  N = normalize(N + 0.35 * vec3(n.r - 0.5, n.g - 0.5, n.b - 0.5) + 0.12 * vec3(f.r - 0.5, f.g - 0.5, f.b - 0.5));
+  vec3 albedo = uDye * (0.72 + 0.4 * n.b) * (0.85 + 0.3 * f.g) * (0.5 + 0.5 * smoothstep(0.02, 0.2, fold));
+  float sh = lookup(uSunMap, uSunMat, vW + N * uBias.x * 1.5), se = lookup(uEnvMap, uEnvMat, vW + N * uBias.y * 1.5);
+  vec3 c = uSunColor * sh * max(dot(N, uSunDir), 0.0) * (albedo / PI + ggx(N, V, uSunDir, 0.55, 0.04));
+  c += envLight(vW) * se * max(dot(N, uEnvDir), 0.0) * (albedo / PI + ggx(N, V, uEnvDir, 0.7, 0.04));
+  gl_FragColor = vec4(haze(c, vW), 1.0);
+}`;
+
 export const toothFrag = /* glsl */ `
 ${COMMON}
 varying vec3 vW, vN;

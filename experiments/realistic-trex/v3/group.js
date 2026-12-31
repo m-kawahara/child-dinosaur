@@ -7,6 +7,7 @@ import { trexMotion } from "./clip.js";
 import { brachioPose, flightPath, flyPose, stegoPose, trikePose } from "./clips.js";
 import { applyQuad, handheld, hold, planWalk, ss, TAU, thud, track } from "./motion.js";
 import { applyFly, applyPose, restBall } from "./rig.js";
+import { bout, RING } from "./sumo.js";
 
 const NEVER = 1e4; // 起こらない動きの時刻
 const cryJaw = (s, long) => track([[s - 0.06, 0], [s + 0.16, 0.8], [s + 0.4 * long, 1], [s + 0.8 * long, 0.75], [s + long + 0.1, 0]]);
@@ -51,7 +52,7 @@ function together(m, b, walkers, flyer, { camera, center, radius, plain, front =
   const all = Object.values(walkers);
   return {
     seconds: b.seconds, cuts: [0], cutView: { front, logs: [] }, camera,
-    actors: [...all, flyer], prints: all.flatMap((a) => a.prints).filter(([x, z]) => Math.hypot(x, z) < 26),
+    actors: [...all, ...(flyer ? [flyer] : [])], prints: all.flatMap((a) => a.prints).filter(([x, z]) => Math.hypot(x, z) < 26),
     plain: { lanes: [...all.map((a) => a.lane), ...clear], ...plain }, focus: () => ({ center: new THREE.Vector3(...center), radius, depth: 60 }),
     sounds: { steps: all.map((a) => [a.landings, 0.6 * a.gain]), roars, ...sounds },
   };
@@ -126,5 +127,55 @@ function thumbnail(m, b) {
   return together(m, b, walkers, { m: cast.pteranodon, pose: fly, apply: applyFly }, { camera, center: [1, 4.5, -2], radius: 19, plain: PLAIN, clear: [[-2, -7, -0.6, 8, 1.3]] });
 }
 
-/** だい1わの、みんなの映像 */
-export const GROUPS = { opening, ending, thumbnail };
+// ============================================================
+// だい2わ（おすもう）：まわしをつけた2ひきが、土俵の上にいる。題名は画面の上の半分に出るので、体は下の半分に
+// ============================================================
+const DOHYO = { ...PLAIN, ring: RING };
+const AROUND = [[-13, 0, 13, 0, 7], [-9, 14, 9, 14, 9]]; // 土俵とカメラのあいだには、草を生やさない
+const sumoPair = (m, trex, trike) => ({ trex: walker("trex", m.cast.trex, ...trex), triceratops: walker("triceratops", m.cast.triceratops, ...trike) });
+
+/** 朝：東と西から土俵に上がって、こちらを向く */
+function sumoOpening(m, b) {
+  const to = b.seconds, A = Math.min(b.arrive, 4.2);
+  // 止まったら、おたがいをちらっと見てから、こちらを向く
+  const look = (k, s) => (t) => k * (0.25 + 0.75 * ss(t, A - 1.6, A + 0.3) - 0.8 * hold(t, A + 1.2, A + 3.2, 0.7, 0.8)) + 0.05 * Math.sin(TAU * 0.15 * t + s);
+  const walkers = sumoPair(m, [[-5.5, 1.6, -0.36], { stop: A, to, look: look(0.75, 0) }], [[5.3, 2.0, Math.PI + 0.42], { stop: A - 0.2, to, look: look(-0.6, 1) }]);
+  const land = Object.values(walkers).flatMap((a) => a.landings), jolt = (t) => 0.004 * thud(land, t, 7, 8);
+  const camera = handheld([
+    { t: 0, pos: [-2.4, 4.6, 26], target: [-0.3, 5.9, 0], fov: 38 },
+    { t: to, pos: [0.4, 2.6, 21.5], target: [0, 5.6, 0], fov: 38 },
+  ], { jolt, aperture: 0.03 });
+  return together(m, b, walkers, undefined, { camera, center: [0, 2.4, 0], radius: 14, plain: DOHYO, clear: AROUND });
+}
+
+/** 夕方：なかよくならんで「またね」。1ぴきずつ、自分の動きをして鳴く */
+function sumoEnding(m, b) {
+  const to = b.seconds, S = b.acts, still = { stop: -4, to }, look = (k, s) => (t) => k * (1 + 0.12 * Math.sin(TAU * 0.13 * t + s));
+  const walkers = sumoPair(m, [[-4.9, 0.6, -0.5], { ...still, act: S.trex, look: look(0.7, 0) }], [[4.9, 1.4, Math.PI + 0.58], { ...still, act: S.triceratops, look: look(-0.45, 1) }]);
+  const camera = handheld([
+    { t: 0, pos: [1.0, 1.9, 20.5], target: [0.2, 5.4, 0], fov: 38 },
+    { t: to, pos: [-0.5, 3.4, 24], target: [0, 5.9, 0], fov: 38 },
+  ], { aperture: 0.03 });
+  return together(m, b, walkers, undefined, {
+    camera, center: [0, 2.4, 0], radius: 14, plain: DOHYO, clear: AROUND,
+    roars: b.cries ? [S.trex] : [], sounds: { whoosh: [[S.triceratops + 0.25, 0.4]] },
+  });
+}
+
+/** サムネイル：「VS」をはさんで向き合う。東はほえて、西は角をかまえる */
+function sumoThumbnail(m, b) {
+  const still = { stop: -4, to: 1 };
+  const walkers = sumoPair(m, [[-6.4, 1.2, -0.34], { ...still, act: -0.6, look: () => 0.3 }], [[6.3, 1.6, Math.PI + 0.42], { ...still, look: () => -0.35 }]);
+  const camera = () => ({ pos: [0, 1.5, 16.5], target: [0, 4.6, 0], fov: 40, aperture: 0.03 });
+  return together(m, b, walkers, undefined, { camera, center: [0, 2.4, 0], radius: 14, plain: DOHYO, clear: AROUND });
+}
+
+/** 何びきもいっしょに出る映像：だい1わのオープニング・エンディング・サムネイルと、だい2わの取組（sumo.js） */
+export const GROUPS = { opening, ending, thumbnail, bout };
+/** おすもうの回（だい2わ）では、みんなの映像が土俵の上になり、どの場面でもまわしをつける */
+const SUMO = { opening: sumoOpening, ending: sumoEnding, thumbnail: sumoThumbnail };
+export const isSumo = (episode) => episode === "episode2";
+/** その回の、みんなの映像。なければ undefined（恐竜1ぴきの場面） */
+export const groupOf = (episode, part) => (isSumo(episode) && SUMO[part]) || GROUPS[part];
+/** その映像に出る恐竜 */
+export const castOf = (part, episode) => (part === "bout" || (isSumo(episode) && SUMO[part]) ? ["trex", "triceratops"] : GROUPS[part] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [part]);

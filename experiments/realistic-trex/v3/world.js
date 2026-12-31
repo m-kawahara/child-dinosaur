@@ -229,8 +229,18 @@ const clods = (x, z, feet) => {
   const a = value(x * 1.7, z * 1.7), b = value(x * 4.3 + 7, z * 4.3), c = value(x * 10.7, z * 10.7 + 3), d = value(x * 23, z * 23);
   return rim + (0.6 + 0.4 * k) * k * (0.075 * a + 0.05 * Math.max(b, -0.15) + 0.026 * Math.max(c, -0.1) + 0.012 * d) - 0.012;
 };
-let FEET = [], WIDE = 1, FLAT = 1.6;
+let FEET = [], WIDE = 1, FLAT = 1.6, RING; // RING は土俵（sumo.js の RING）
 export const groundHeight = (x, z) => {
+  if (RING) {
+    // 土俵：台の上はかためた土でほとんど平ら。まわりの地面は、台の高さだけ低い
+    const d = Math.hypot(x, z);
+    if (d < RING.mound) return 0.006 * value(x * 2.1, z * 2.1) + 0.004 * value(x * 9, z * 9);
+    const k = step(RING.mound, RING.mound + 0.55, d);
+    return (1 - k) * 0.004 + k * (natural(x, z) - RING.high);
+  }
+  return natural(x, z);
+};
+const natural = (x, z) => {
   const r = Math.hypot((x - 0.4) * 0.8, z);
   const k = step(0, 1, (r - FLAT) / WIDE / 5);
   return bump(x, z) * 0.1 * k + Math.max(0, r - 30 * WIDE) * 0.012 + (r < 26 * WIDE ? clods(x, z, FEET) : 0);
@@ -242,6 +252,7 @@ varying vec3 vW, vN;
 uniform sampler2D uPebble;
 uniform sampler2D uWrinkle;
 uniform vec4 uFeet[4];
+uniform vec2 uRing; // 土俵の、俵の輪の半径と台の半径（0 なら土俵なし）
 ${GLOOM}
 void main() {
   vec2 p = vW.xz;
@@ -262,6 +273,19 @@ void main() {
   vec3 albedo = mix(soil, green, moss * 0.8);
   albedo *= 1.0 - 0.45 * foot;
   float rough = mix(mix(0.92, 0.7, damp), 0.95, moss);
+  if (uRing.y > 0.0) {
+    // 土俵の土：明るい黄土色。輪の中は砂をまいて、はいてある。まん中に、しきり線を2本
+    float d = length(p), on = smoothstep(uRing.y + 0.5, uRing.y + 0.15, d + 0.25 * (n3.r - 0.5));
+    vec3 clay = mix(vec3(0.125, 0.082, 0.045), vec3(0.2, 0.138, 0.08), clamp(n2.r * 0.6 + n3.g * 0.6 - 0.1, 0.0, 1.0)) * (0.8 + 0.3 * grit.b);
+    float inside = smoothstep(uRing.x + 0.05, uRing.x - 0.05, d);
+    clay *= 1.0 + 0.16 * inside - 0.25 * smoothstep(0.42, 0.12, abs(d - uRing.x));
+    float ln = smoothstep(0.02, -0.02, max(abs(abs(p.x) - 1.1) - 0.11, abs(p.y) - 1.5)) * smoothstep(0.25, 0.5, n3.b + 0.35 * grit.b);
+    clay = mix(clay, vec3(0.5, 0.49, 0.45), 0.9 * ln);
+    float rake = sin(d * 42.0 + 2.0 * n2.g) * inside * (1.0 - ln);
+    albedo = mix(albedo, clay * (1.0 + 0.07 * rake), on);
+    N = normalize(mix(N, normalize(normalize(vN) - 0.3 * vec3(g.x, 0.0, g.y)), on));
+    rough = mix(rough, 0.95, on);
+  }
   float sh = lookup(uSunMap, uSunMat, vW + vec3(0.0, uBias.x, 0.0)) * canopy(vW), se = envShadow(vW, vec3(0.0, 1.0, 0.0));
   float nl = max(dot(N, uSunDir), 0.0), ne = max(dot(N, uEnvDir), 0.0);
   vec3 c = uSunColor * sh * nl * (albedo / PI + ggx(N, V, uSunDir, rough, 0.03));
@@ -293,6 +317,49 @@ void main() {
   c += envLight(vW) * gloom(vW) * se * max(dot(N, uEnvDir), 0.0) * albedo / PI;
   gl_FragColor = vec4(haze(c, vW), 1.0);
 }`;
+
+/** 俵：わらのたばを、なわでしばったもの。uv は長さの向きと、まわりの向き */
+const strawFrag = /* glsl */ `
+${COMMON}
+${GLOOM}
+varying vec3 vW, vN;
+varying vec2 vUv;
+void main() {
+  vec4 a = texture(uNoise, vec2(vUv.x * 0.22, vUv.y * 3.0)), b = texture(uNoise, vec2(vUv.x * 0.9 + 0.3, vUv.y * 9.0));
+  float rope = smoothstep(0.055, 0.035, abs(fract(vUv.x / 0.42) - 0.5) * 0.42);
+  vec3 N = normalize(normalize(vN) + 0.7 * vec3(a.r - 0.5, b.g - 0.5, b.r - 0.5)), V = normalize(uCam - vW);
+  vec3 albedo = mix(vec3(0.2, 0.14, 0.06), vec3(0.4, 0.3, 0.14), clamp(0.6 * a.g + 0.8 * b.b - 0.2, 0.0, 1.0));
+  albedo = mix(albedo, vec3(0.2, 0.135, 0.065) * (0.6 + 0.8 * b.r), rope) * (0.55 + 0.45 * smoothstep(-0.02, 0.12, vW.y));
+  float sh = lookup(uSunMap, uSunMat, vW + N * uBias.x) * canopy(vW), se = lookup(uEnvMap, uEnvMat, vW + N * uBias.y);
+  vec3 c = uSunColor * sh * max(dot(N, uSunDir), 0.0) * (albedo / PI + ggx(N, V, uSunDir, 0.7, 0.03));
+  c += envLight(vW) * gloom(vW) * se * max(dot(N, uEnvDir), 0.0) * albedo / PI;
+  gl_FragColor = vec4(haze(c, vW), 1.0);
+}`;
+/** 輪にならべた俵。1つずつ、少し曲がった筒で、はしはまるい。半分は土にうまっている */
+const tawara = ({ r }) => {
+  const N = 24, SEG = 26, SIDE = 18, thick = 0.17;
+  return Array.from({ length: N }, (_, n) => {
+    const long = ((TAU * r) / N) * 0.97, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= SEG; i++) {
+      const s = (i / SEG - 0.5) * long, a = (n / N) * TAU + s / r, end = Math.min(1, (long / 2 - Math.abs(s)) / 0.09), rad = thick * Math.sqrt(Math.max(0, 1 - (1 - end) ** 2)) * (1 - 0.06 * Math.exp(-(((((s + long / 2) / 0.42) % 1) - 0.5) ** 2) / 0.0144));
+      for (let k = 0; k <= SIDE; k++) {
+        const q = (k / SIDE) * TAU, d = r + rad * Math.cos(q);
+        pos.push(d * Math.cos(a), 0.045 + rad * Math.sin(q), d * Math.sin(a));
+        uv.push(s + long / 2 + n * 3.1, k / SIDE);
+        if (i < SEG && k < SIDE) {
+          const p = i * (SIDE + 1) + k;
+          idx.push(p, p + 1, p + SIDE + 1, p + 1, p + SIDE + 2, p + SIDE + 1);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  });
+};
 
 /** 遠くの火山：溶岩の流れたすじ。ふもとは森、空気でうすく青い */
 const volcanoFrag = /* glsl */ `
@@ -358,6 +425,8 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
   FEET = feet;
   WIDE = wide;
   FLAT = plain?.flat ?? 1.6 * wide;
+  RING = plain?.ring;
+  const onRing = (x, z) => RING && Math.hypot(x, z) < RING.mound + 0.7;
   const r = rng(seed);
   const group = new THREE.Group();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -399,7 +468,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     for (let i = 0; i < nr.count; i++) if (nr.getY(i) < 0) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: plainVert, fragmentShader: groundFrag, side: THREE.DoubleSide,
-      uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uFeet: { value: [0, 1, 2, 3].map((i) => new THREE.Vector4(...(feet[i] ?? [0, 0]), 0, feet[i] && i < press ? 1 : 0)) } },
+      uniforms: { ...engine.u, uNoise: { value: tex.noise }, uPebble: { value: tex.pebble }, uWrinkle: { value: tex.wrinkle }, uRing: { value: new THREE.Vector2(RING?.r ?? 0, RING?.mound ?? 0) }, uFeet: { value: [0, 1, 2, 3].map((i) => new THREE.Vector4(...(feet[i] ?? [0, 0]), 0, feet[i] && i < press ? 1 : 0)) } },
     }));
     mesh.frustumCulled = false;
     group.add(mesh);
@@ -454,7 +523,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
   for (let i = 0; i < 520 * wide * wide; i++) {
     const q = r() * TAU, d = 1.8 + 11 * wide * Math.sqrt(r()), x = 0.5 + d * Math.cos(q), z = d * Math.sin(q);
     if (plain ? inLane(x, z, 0) : Math.abs(z) < 1.35 && x > -8 && x < 9) continue;
-    if (r() > 0.1 + 0.55 * clumpy(x * 1.7, z * 1.7) ** 2) continue;
+    if (r() > 0.1 + 0.55 * clumpy(x * 1.7, z * 1.7) ** 2 || onRing(x, z)) continue;
     plant(x, z, 0.16 + 0.32 * r() ** 2, 5 + Math.floor(5 * r()), 0.9);
   }
   // 林のふち：大きなシダのしげみ（野原では、遠くまで）
@@ -598,7 +667,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
 
   // ---- たおれた木と、落ちた枝 ----
   const logs = [];
-  const lay = (x, z, len, rad, yaw, moss) => (rad > 0.1 ? logs : trunks).push({ p: [x, groundHeight(x, z) + rad * 0.72, z], e: [Math.PI / 2 + 0.03 * (r() - 0.5), yaw, 0], s: [rad, len, rad], c: [0.12 * moss, 0.09 * moss, 0.066 * moss, 1.1] });
+  const lay = (x, z, len, rad, yaw, moss) => !onRing(x, z) && (rad > 0.1 ? logs : trunks).push({ p: [x, groundHeight(x, z) + rad * 0.72, z], e: [Math.PI / 2 + 0.03 * (r() - 0.5), yaw, 0], s: [rad, len, rad], c: [0.12 * moss, 0.09 * moss, 0.066 * moss, 1.1] });
   for (const v of views) for (const [side, d, len, rad, turn] of v.logs ?? []) {
     const t = v.dir + v.half * side, dd = v.near + d;
     lay(v.pos[0] + dd * Math.cos(t), v.pos[1] + dd * Math.sin(t), len, rad, turn, 1);
@@ -660,11 +729,12 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
   const rocks = [], pebbles = [];
   for (let i = 0; i < 34 * wide * wide; i++) {
     const q = r() * TAU, d = 3.5 + 13 * wide * r(), x = d * Math.cos(q), z = d * Math.sin(q), k = 0.06 + 0.32 * r() ** 2.6;
-    if (blocked(x, z, -0.6)) continue;
+    if (blocked(x, z, -0.6) || onRing(x, z)) continue;
     rocks.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 0.5, r() * TAU, r() * 0.5], s: [k * (1 + 0.7 * r()), k * (0.55 + 0.3 * r()), k * (0.9 + 0.5 * r())].map((v) => (plain ? 0.6 * v : v)), c: plain ? [0.1, 0.09, 0.075, 1.1] : [0.17, 0.158, 0.138, 1.1] });
   }
   for (let i = 0; i < 2600 * wide; i++) {
     const q = r() * TAU, d = 0.5 + 14 * wide * r() ** 0.75, x = 1 + d * Math.cos(q), z = d * Math.sin(q), k = 0.007 + 0.026 * r() ** 3, w = 0.55 + 0.6 * r();
+    if (onRing(x, z)) continue;
     pebbles.push({ p: [x, groundHeight(x, z) + k * 0.1, z], e: [r() * 3, r() * TAU, r()], s: [k * (1 + r()), k * 0.7, k], c: [0.16 * w, 0.135 * w, 0.108 * w, 3] });
   }
   instanced(rockShape(5), stone(), rocks, true);
@@ -675,7 +745,7 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
   for (let i = 0; i < 30000 * wide; i++) {
     const q = r() * TAU, d = 15 * wide * r() ** 0.66, x = 1 + d * Math.cos(q), z = 0.5 + d * Math.sin(q);
     const clump = 0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 2.1)) * Math.sin(z * 1.4 + 0.6 * x);
-    if (r() > 0.2 + 0.8 * clump) continue;
+    if (r() > 0.2 + 0.8 * clump || onRing(x, z)) continue;
     const t = r(), k = t < 0.28 ? 0 : t < 0.5 ? 1 : t < 0.7 ? 2 : 3;
     const l = k === 2 ? 0.1 + 0.2 * r() : k === 3 ? 0.08 + 0.1 * r() : 0.035 + 0.06 * r(), w = 0.35 + 0.6 * r();
     litter[k].push({ p: [x, groundHeight(x, z) + 0.003 + 0.012 * r(), z], e: [-Math.PI / 2 + 0.6 * (r() - 0.5), r() * TAU, 0.3 * (r() - 0.5)], s: [l, l, l], c: [w, w * (0.88 + 0.15 * r()), w * 0.86, 0.12] });
@@ -691,6 +761,11 @@ export function buildWorld(engine, tex, { seed = 5, views = [], feet = [], press
     instanced(g, mat, items, true, map);
   });
   shapes.forEach((g, i) => instanced(g, leafMat(fern[i % 2], 0.5), fronds[i], true, fern[i % 2]));
+  if (RING) tawara(RING).forEach((g) => {
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: strawFrag, uniforms: { ...engine.u, uNoise: { value: tex.noise } } }));
+    group.add(mesh);
+    engine.caster(mesh);
+  });
   engine.scene.add(group);
   return group;
 }

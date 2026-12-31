@@ -5,17 +5,19 @@
 // sounds は make-film.mjs がつける音：steps 足音 [[時刻の並び, 大きさ], ...]、scrape 土をかく時刻、whoosh 風を切る音 [時刻, 大きさ]、flaps 羽ばたき、roars ほえ声
 import { trexMotion } from "./clip.js";
 import { biteTip, brachioBranch, brachioPose, chase, clearPath, FLAP, flightPath, flyBy, flyPose, stegoPose, trikeJolt, trikePose } from "./clips.js";
-import { GROUPS } from "./group.js";
+import { groupOf } from "./group.js";
 import { applyQuad, handheld, hold, mix, planTrip, ss, TAU, thud, track } from "./motion.js";
 import { applyFly, applyPose, restBall } from "./rig.js";
 
 /** timeline.ts の場面の時間（フレーム）を、上の b（秒）に直す。group は、みんながそろう場面（group.js の b になる） */
-export const filmBeats = ({ duration, voiceStart, voiceFrames, film, group }, fps = 30) => ({
+export const filmBeats = ({ duration, voiceStart, voiceFrames, film, group, beats, cries }, fps = 30) => ({
   seconds: duration / fps, voice: [voiceStart / fps, (voiceStart + voiceFrames) / fps],
   ...(film && {
     stop: film.enter / fps, go: film.exitStart / fps,
     acts: film.acts.map(({ from, cry, hits }) => ({ from: from / fps, cry: (from + cry) / fps, hits: hits.map((h) => (from + h) / fps) })),
   }),
+  // 取組（sumo.js）：場面ごとの時間
+  ...(beats && { cries, beats: Object.fromEntries(beats.map((q) => [q.beat, { from: q.from / fps, to: (q.from + q.duration) / fps, voice: [q.voiceStart / fps, (q.voiceStart + q.voiceFrames) / fps] }])) }),
   ...(group && { arrive: group.arrive / fps, cries: group.cries, acts: Object.fromEntries(group.acts.map(({ id, from }) => [id, from / fps])) }),
 });
 /** その時刻のカメラ（や動き）に切りかえる */
@@ -283,5 +285,6 @@ function pteranodon(m, b) {
   };
 }
 
-/** だい1わの場面と、みんながそろう映像 */
-export const FILMS = { trex, triceratops, brachiosaurus, stegosaurus, pteranodon, ...GROUPS };
+const DINOS = { trex, triceratops, brachiosaurus, stegosaurus, pteranodon };
+/** その回の、その場面を作る関数（恐竜1ぴきの場面か、みんながそろう映像） */
+export const filmOf = (episode, part) => groupOf(episode, part) ?? DINOS[part];

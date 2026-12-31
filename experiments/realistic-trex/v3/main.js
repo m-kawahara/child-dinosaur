@@ -17,13 +17,13 @@
 import * as THREE from "three";
 import { clipCamera, clipPose, FPS, SECONDS, STEPS } from "./clip.js";
 import { CLIPS } from "./clips.js";
-import { filmBeats, FILMS } from "./films.js";
-import { GROUPS } from "./group.js";
+import { filmBeats, filmOf } from "./films.js";
+import { castOf, isSumo } from "./group.js";
 import { Engine } from "./engine.js";
 import { applyFly, applyPose, restBall, restPalm } from "./rig.js";
 import { COMMON, plainVert } from "./shaders.js";
 import { noiseTexture, pebbleTexture, wrinkleTexture } from "./textures.js";
-import { loadTrex } from "./trex.js";
+import { addMawashi, loadTrex } from "./trex.js";
 import { buildWorld } from "./world.js";
 
 const q = new URLSearchParams(location.search);
@@ -143,6 +143,7 @@ const DINO_ROOM = {
   // みんながそろう、広い野原。オープニングは朝、エンディングは夕方
   ending: { wide: 2.2, open: [75, 120], haze: 0.42, cloud: 0.75, light: { sunDir: sunAt(152, 13), sunColor: V(12.5, 6.4, 2.9), zenith: V(0.15, 0.17, 0.34), horizon: V(0.88, 0.43, 0.21), glow: V(2.2, 0.95, 0.4), fogColor: V(0.2, 0.125, 0.1), canopy: [0, 0.97] } },
   opening: MORNING_PLAIN,
+  bout: MORNING_PLAIN,
   thumbnail: MORNING_PLAIN,
   pteranodon: { wide: 1.8, open: [13, 25], haze: 0.6, up: 20.6, tall: true, cloud: 0.6, light: { zenith: V(0.1, 0.23, 0.48), horizon: V(0.5, 0.62, 0.7) }, focus: { center: V(0.2, 23.8, 0), radius: 4.2, depth: 50 } },
   brachiosaurus: { wide: 1.8, open: [13, 25], haze: 0.55, focus: { center: V(-0.6, 5.6, 0), radius: 13.6, depth: 60 } },
@@ -319,9 +320,10 @@ async function main() {
     const m = await loadTrex(engine, tex, "/model/", !kind || kind === "trex" ? "model" : kind);
     return Object.assign(m, { quad: Boolean(m.bones["finger.R"]), fly: Boolean(m.bones["wing1.R"]) });
   };
-  // みんながそろう映像（group.js）では、5ひきを全部読む
-  const kinds = GROUPS[dino] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [dino], loaded = await Promise.all(kinds.map(load)), trex = loaded[0];
+  // みんながそろう映像（group.js）では、出てくる恐竜を全部読む
+  const kinds = castOf(dino, q.get("film")), loaded = await Promise.all(kinds.map(load)), trex = loaded[0];
   trex.cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
+  if (isSumo(q.get("film"))) for (const [k, m] of Object.entries(trex.cast)) addMawashi(engine, tex, m, k);
   Object.assign(VIEWS, DINO_VIEWS[dino]);
   Object.assign(SHOTS, DINO_SHOTS[dino]);
   window.__t = { engine, trex, THREE };
@@ -344,7 +346,7 @@ async function main() {
   const room0 = room.focus ?? { radius: 7.6, depth: 40 };
   // 動画：film=episode1 なら、だい1わの場面（時間はサーバーが timeline.ts から計算する）。なければ、動きの試し映像
   const film = q.get("film"), beats = film && filmBeats(await fetch(`/film/${film}/${dino}.json`).then((r) => r.json()));
-  const make = q.has("clip") && (film ? (m) => FILMS[dino](m, beats) : CLIPS[dino]);
+  const make = q.has("clip") && (film ? (m) => filmOf(film, dino)(m, beats) : CLIPS[dino]);
   // ティラノの試し映像は clip.js、ほかの恐竜は clips.js、だい1わの場面は films.js
   let food;
   const clip = make
