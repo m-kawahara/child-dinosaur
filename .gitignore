@@ -14,3 +14,5 @@ public/cries/
 public/real/
 # リアルな場面の映像も、同じ所で作り直せる
 public/film/
+# 声当てゲームの恐竜の絵は npm run game で作り直せる
+public/game/

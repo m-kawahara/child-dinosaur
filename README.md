@@ -18,6 +18,21 @@ npm run thumbnail:2 # out/thumb2.png
 | だい1わ きょうりゅう だいしゅうごう！（5ひきの紹介） | `src/data/episode1.ts` | `episode1` / `thumbnail-episode1` |
 | だい2わ きょうりゅう おすもう たいかい！（ティラノサウルス vs トリケラトプス） | `src/data/episode2.ts` | `episode2` / `thumbnail-episode2` |
 
+## 声当てゲーム
+
+しげみに隠れた恐竜のなき声を聞いて、どの恐竜かを選ぶゲームです（スマホ・タブレット・パソコンのブラウザで遊べます）。恐竜の絵となき声は、動画と同じものを使います。
+
+```sh
+npm run dinos && npm run cries   # まだなら、先に恐竜となき声を作る
+npm run game                     # out/game.html にまとめる（ffmpeg が要る）
+```
+
+- できた `out/game.html` は1つのファイルだけで動く。ネットがなくても遊べる（文字の形だけ、機械に入っているものになる）
+- 画面・問題の出し方・豆知識は `game/index.html`。直したら `npm run game`
+- 鳴いているときの絵は `src/scenes/GameSprite.tsx`。初回は70まい描くので数分かかる。恐竜やなき声を変えたら `npm run game -- --fresh` で描き直す
+- GPU のない所では `GL=swangle npm run game`
+- 「よみあげ」は、ブラウザに入っている日本語の声を使う。声がない機械では、文字だけになる
+
 ## 3D の恐竜
 
 恐竜はオープニング・本編・エンディング・サムネイルとも 3D で描きます（だい1わは、下の「リアルな場面の映像」があれば、そちらを使います。本編は `src/scenes/Dino3DScene.tsx`、オープニングとエンディングの並び方は `src/scenes/lineup.ts`）。`src/dinos/` の SVG の恐竜は、3D のない種類のときだけ使います。

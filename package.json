@@ -13,6 +13,7 @@
     "voice:2": "node scripts/generate-voice.mjs --episode episode2",
     "dinos": "node scripts/build-dinos.mjs",
     "cries": "node scripts/generate-cries.mjs",
+    "game": "node scripts/build-game.mjs",
     "film": "node scripts/draw-film.mjs",
     "film:2": "node scripts/draw-film.mjs --episode=episode2",
     "typecheck": "tsc --noEmit"

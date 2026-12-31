@@ -6,6 +6,7 @@ import { buildTimeline, clipFilesOf } from "./data/timeline";
 import type { Cries, VoiceDurations } from "./data/types";
 import { DinoIntro, type DinoIntroProps } from "./DinoIntro";
 import { Dino3DTest, type Dino3DTestView } from "./scenes/Dino3DTest";
+import { GameSprite, SPRITE_DINOS, SPRITE_FRAMES } from "./scenes/GameSprite";
 import type { DinoModelName } from "./three/dinoAsset";
 import { Thumbnail, type ThumbnailProps } from "./Thumbnail";
 
@@ -79,6 +80,17 @@ export const RemotionRoot: React.FC = () => (
       fps={FPS}
       durationInFrames={225}
       defaultProps={{ name: "triceratops" as DinoModelName, view: "demo" as Dino3DTestView }}
+    />
+    {/* 声当てゲーム（npm run game）で使う、背景が透明な恐竜の絵 */}
+    <Composition
+      id="GameSprite"
+      component={GameSprite}
+      width={800}
+      height={720}
+      fps={FPS}
+      durationInFrames={SPRITE_DINOS.length * SPRITE_FRAMES}
+      defaultProps={{ cries: {} as Cries }}
+      calculateMetadata={async () => ({ props: { cries: await loadJson<Cries>(CRIES_FILE, {}) } })}
     />
   </>
 );
