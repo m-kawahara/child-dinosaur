@@ -16,3 +16,5 @@ public/real/
 public/film/
 # 声当てゲームの恐竜の絵は npm run game で作り直せる
 public/game/
+# クイズ動画の絵・音は npm run quiz:cards・quiz:forest・quiz:sounds で作り直せる
+public/quiz/

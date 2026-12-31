@@ -6,6 +6,9 @@ import { buildTimeline, clipFilesOf } from "./data/timeline";
 import type { Cries, VoiceDurations } from "./data/types";
 import { DinoIntro, type DinoIntroProps } from "./DinoIntro";
 import { Dino3DTest, type Dino3DTestView } from "./scenes/Dino3DTest";
+import { QUIZZES } from "./quiz/quizzes";
+import { type QuizProps, QuizThumbnail, QuizVideo } from "./quiz/QuizVideo";
+import { buildQuizTimeline, type QuizVoices } from "./quiz/timeline";
 import { GameSprite, SPRITE_DINOS, SPRITE_FRAMES } from "./scenes/GameSprite";
 import type { DinoModelName } from "./three/dinoAsset";
 import { Thumbnail, type ThumbnailProps } from "./Thumbnail";
@@ -46,6 +49,15 @@ const calculateMetadata: CalculateMetadataFunction<DinoIntroProps> = async ({ pr
   };
 };
 
+const quizMetadata: CalculateMetadataFunction<QuizProps> = async ({ props }) => {
+  const [voices, cries] = await Promise.all([
+    loadJson<QuizVoices>(`voice/${props.quiz.id}/voices.json`, {}),
+    loadJson<Cries>(CRIES_FILE, {}),
+  ]);
+  const timing = buildQuizTimeline(props.quiz, voices, cries, FPS);
+  return { durationInFrames: timing.total, props: { ...props, voices, timing } };
+};
+
 /** リアルなサムネイルの絵があれば使う */
 const thumbnailMetadata: CalculateMetadataFunction<ThumbnailProps> = async ({ props }) => ({
   props: { ...props, photo: props.episode.thumbnail !== undefined && (await exists(props.episode.thumbnail)) },
@@ -69,6 +81,16 @@ export const RemotionRoot: React.FC = () => (
             calculateMetadata={calculateMetadata}
           />
           <Still id={`thumbnail-${episode.id}`} component={Thumbnail} width={1280} height={720} defaultProps={{ episode, photo: false }} calculateMetadata={thumbnailMetadata} />
+        </React.Fragment>
+      );
+    })}
+    {/* 声当てクイズ（README の「声当てクイズの動画」） */}
+    {QUIZZES.map((quiz) => {
+      const timing = buildQuizTimeline(quiz, {}, {}, FPS);
+      return (
+        <React.Fragment key={quiz.id}>
+          <Composition id={quiz.id} component={QuizVideo} width={1920} height={1080} fps={FPS} durationInFrames={timing.total} defaultProps={{ quiz, timing, voices: {} }} calculateMetadata={quizMetadata} />
+          <Still id={`thumbnail-${quiz.id}`} component={QuizThumbnail} width={1280} height={720} defaultProps={{ quiz }} />
         </React.Fragment>
       );
     })}

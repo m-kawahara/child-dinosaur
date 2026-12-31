@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { boundsOf, PHONE_EQ } from "./sprite-lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SPRITES = join(ROOT, "public", "game", "sprites");
@@ -17,12 +18,6 @@ const DINOS = ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodo
 const FRAMES = 14;
 /** ゲームに入れるときの1コマの大きさ */
 const CELL = 440;
-
-/** スマホの小さなスピーカーは低い音が出ないので、低い声の恐竜は、まんなかの高さを持ち上げる */
-const PHONE_EQ = {
-  brachiosaurus: "highpass=f=70,equalizer=f=750:t=o:w=2:g=10,alimiter=limit=0.8:level=0",
-  triceratops: "equalizer=f=900:t=o:w=2:g=4,alimiter=limit=0.8:level=0",
-};
 
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, stdio: ["ignore", "ignore", "pipe"], maxBuffer: 1 << 28 });
 const need = (path, how) => {
@@ -49,26 +44,6 @@ mkdirSync(WORK, { recursive: true });
 const files = pngs().map((f) => join(SPRITES, f));
 const dataUri = (path, type) => `data:${type};base64,${readFileSync(path).toString("base64")}`;
 const cries = JSON.parse(readFileSync(join(ROOT, "public", "cries", "cries.json"), "utf8"));
-
-/** 全部のコマで、透明でない所をかこむ四角 */
-const boundsOf = (frames) => {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -1, -1];
-  for (const f of frames) {
-    const png = readFileSync(f);
-    const w = png.readUInt32BE(16);
-    const alpha = execFileSync("ffmpeg", ["-v", "error", "-i", f, "-vf", "alphaextract", "-f", "rawvideo", "-pix_fmt", "gray", "-"], { maxBuffer: 1 << 28 });
-    for (let i = 0; i < alpha.length; i++) {
-      if (alpha[i] < 8) continue;
-      const x = i % w;
-      const y = (i - x) / w;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-    }
-  }
-  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-};
 
 const assets = {};
 DINOS.forEach((name, d) => {

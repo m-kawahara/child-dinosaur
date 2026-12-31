@@ -18,6 +18,36 @@ npm run thumbnail:2 # out/thumb2.png
 | だい1わ きょうりゅう だいしゅうごう！（5ひきの紹介） | `src/data/episode1.ts` | `episode1` / `thumbnail-episode1` |
 | だい2わ きょうりゅう おすもう たいかい！（ティラノサウルス vs トリケラトプス） | `src/data/episode2.ts` | `episode2` / `thumbnail-episode2` |
 
+## 声当てクイズの動画
+
+司会のカラッピが問題を出す、YouTube 用のクイズ動画です（`quiz1`、5問・約4分）。1問は「しげみの中から鳴き声を2回聞く → カードで選ぶ → 5秒考える → 答えと、まめちしき」の順に進みます。
+
+恐竜は全部「だい1わ」のリアルな映像を使います。先に `public/film/episode1/` の映像（5ひき・`opening`・`ending`・`thumbnail.jpg`）を用意してください（作り方は、下の「リアルな場面の映像」）。
+
+```sh
+npm run cries                    # まだなら、先になき声を作る
+npm run quiz:cards               # 選ぶカードの絵を、映像から切り出す
+npm run quiz:forest -- --to=1                            # 恐竜がかくれている、リアルなしげみ（じっとしている絵）
+npm run quiz:forest -- --from=2 --step=2 --spp=12        # ガサガサゆれている絵（GPU がない所では GL=swangle をつける）
+npm run quiz:sounds              # BGM と効果音（数秒）
+npm run quiz:voice               # 司会の声（VOICEVOX を起動しておく）
+npm run quiz                     # out/quiz1.mp4（最後に、音の大きさを YouTube に合わせる）
+npm run quiz:thumbnail           # out/quiz1-thumb.png
+```
+
+| どこを変える | ファイル |
+| --- | --- |
+| 問題・選ぶ恐竜・せりふ・ヒント | `src/quiz/quiz1.ts`（変えたら `npm run quiz:voice`。変わったせりふだけ作り直す） |
+| 進む順番・間・考える時間 | `src/quiz/timeline.ts`（場面の長さは、声の長さに合わせて自動で変わる） |
+| 画面・音の大きさ・サムネイル | `src/quiz/QuizVideo.tsx` |
+| 司会の見た目としぐさ（口は、声の母音に合わせて動く） | `src/quiz/Host.tsx` |
+| BGM・効果音 | `scripts/generate-quiz-sounds.mjs`（全部プログラムで合成。素材サイトのクレジットは要らない） |
+
+- 新しい回は、`quiz1.ts` をコピーして `src/quiz/quizzes.ts` に足す。恐竜は5ひきの中から選ぶ
+- 概要欄に `VOICEVOX:ずんだもん` と、ティラノサウルスのデザインのクレジット（「だい1わ」と同じ。いちばん下の CC BY 3.0 の文）を書く
+- まめちしきのせりふに `film` を書くと、その所だけ映像の別の場面（フレーム番号）に切りかわる
+- 恐竜のなき声は想像で作ったもの。動画の終わりでも、本当の声はまだわかっていないと話している
+
 ## 声当てゲーム
 
 しげみに隠れた恐竜のなき声を聞いて、どの恐竜かを選ぶゲームです（スマホ・タブレット・パソコンのブラウザで遊べます）。恐竜の絵となき声は、動画と同じものを使います。
