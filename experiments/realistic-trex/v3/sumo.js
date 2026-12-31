@@ -112,14 +112,14 @@ export function bout(m, b) {
       a[1] = (a[1] ?? 0) + 0.2 * grip + 0.3 * tip * wave;
     }
     if (t >= charge.from) for (const tag of ["R", "L"]) {
-      const f = eastFoot(tag, t, x), ahead = tag === "R" ? 1.5 : 1.75; // すわると、足は前へなげ出す
-      pose.legs[tag] = { ...pose.legs[tag], ball: [mix(f.x, ahead, sit), mix(f.y, 0.3, sit)], met: mix(f.met, 0.5, sit), toe: mix(f.toe, 0.45, sit) };
+      const f = eastFoot(tag, t, x), ahead = tag === "R" ? 2.6 : 2.85; // すわると、足は前へなげ出す
+      pose.legs[tag] = { ...pose.legs[tag], ball: [mix(f.x, ahead, sit), mix(f.y, 0.3, sit)], met: mix(f.met, 0.5, sit), toe: mix(f.toe, 0.45, sit), yaw: (pose.legs[tag].yaw ?? 0) + (tag === "R" ? -0.42 : 0.42) * sit }; // ももは、まわしの外がわへ開く
     }
     return { x, z: 0, pose, focus: [mix(x + 4.2, 0, ss(Math.abs(x), 12, 8)), 1.9, 0], radius: 11.5 };
   };
 
   // ---- トリケラトプス ----
-  const cheer = winner.from + CRY, butts = [comeback.from + 0.55, PUSH + 0.12];
+  const cheer = winner.from + CRY, butts = [PUSH + 0.12];
   const base = trikePose(trike, west, {
     scrape: [face.from + 0.6 * (face.to - face.from), face.from + 0.6 * (face.to - face.from) + 0.7], butts,
     aims: [[face.from + 0.55 * (face.to - face.from), PUSH + 0.9, 1, 0.9]],

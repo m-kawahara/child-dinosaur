@@ -128,7 +128,7 @@ export const BoutScene: React.FC<Props> = ({ episode, timing, audio }) => {
         return (
           <Sequence key={b.beat} from={from} durationInFrames={Math.max(1, until - from)} layout="none">
             <div style={{ position: "absolute", top: 70, left: 0, right: 0 }}>
-              <StickerText text={text} size={b.beat !== "winner" ? 170 : timing.boutFilm ? 100 : 130} delay={0} colors={[west.color, "#ffb938", "#ff7b54", east.color]} />
+              <StickerText text={text} size={b.beat !== "winner" ? 170 : timing.boutFilm ? 100 : 130} delay={0} sink={timing.boutFilm ? 16 : undefined} colors={[west.color, "#ffb938", "#ff7b54", east.color]} />
             </div>
             {audio.se[SE_FILES.pop] ? <Audio src={staticFile(SE_FILES.pop)} volume={0.6} /> : null}
           </Sequence>
