@@ -37,6 +37,7 @@ export const episode2: Episode = {
   bout: {
     east: "trex",
     west: "triceratops",
+    film: "film/episode2/bout.mp4",
     lines: {
       face: "ふたりとも、どひょうに あがったよ。みあって、みあって。はっけよーい！",
       charge: "のこった！ ドーンと ぶつかって、おしあいだ。のこった、のこった！",

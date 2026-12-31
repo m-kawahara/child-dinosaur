@@ -99,6 +99,7 @@ npm run film               # 全部描いて、音と文字を重ね、書き出
 
 - できるもの：`out/episode1-realistic.mp4`（動画）と `out/episode1-realistic-thumb.png`（サムネイル）。`npm run render` の `out/episode1.mp4` は上書きしない
 - 何時間もかかる。とちゅうで止めても、もう一度 `npm run film` とすると、続きから始まる。描いているあいだは PC が自分から眠らないようにするが、ノート PC のふたは閉じない
+- だい2わ は `npm run film:2`（先に `npm run voice:2`）。取組だけがリアルな映像になり、`out/episode2-realistic.mp4` ができる
 - 一部だけ描き直す：`npm run film -- --parts=trex,ending`（書き出しは `npm run render`）。声の長さが変わった場面は、自分で気づいて描き直す。`experiments/` のプログラムを直したときは `--fresh` をつける
 - ほかの指定（大きさ・重ねる回数など）は `scripts/draw-film.mjs` のはじめに書いてある
 
@@ -160,6 +161,7 @@ npm run film               # 全部描いて、音と文字を重ね、書き出
 - 場面は「face（はっけよい）→ charge（のこった）→ roar（ほえて押す）→ comeback（押し返す）→ finish（しりもち）→ winner（勝ち）→ friends（なかなおり）」。`lines` に場面ごとのナレーション、`captions` に大きく出す文字を書きます
 - 動き（位置・押し合い・しりもち）と土俵の大きさは `src/animation/bout.ts` の `BOUT` と `BEATS`。足がすべらないように、位置の動きから歩きを計算しています（押されて下がるときは後ろ向きに歩く）
 - 場面の長さは `src/data/timeline.ts` の `BEAT_FRAMES`。ほえる場面と勝った場面は、なき声のあとにナレーションが始まります
+- **リアルな取組**：`public/film/episode2/bout.mp4` があれば、かわいい絵の代わりに使う（作り方は上の「全部作る」）。振り付け・カメラは `experiments/realistic-trex/v3/sumo.js`、土俵と俵は `world.js`（`RING`・`tawara`）、まわしは `trex.js` の `MAWASHI`。場面の時間は、かわいい絵と同じ `timeline.ts` から計算する
 - 押し合いのポーズは `lean`（前へ押す / 後ろでこらえる）、しりもちは `sit`（ティラノサウルスだけ。形は `trexRig.ts` の `SIT`）
 - 土俵は `src/components/Dohyo.tsx`（3D と同じカメラで地面に描く）
 - `bout` がある回のサムネイルは、2ひきが向き合う「VS」の絵になります

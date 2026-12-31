@@ -1,13 +1,13 @@
 import React, { useMemo } from "react";
-import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { BOUT, beatAt, boutAt, stepsAlong } from "../animation/bout";
 import { cryAt } from "../animation/cry";
 import { blinkAt } from "../animation/walk";
-import { ACTION_SE, CRY_VOLUME, cryFile, SE_FILES, voiceFile } from "../audio";
+import { ACTION_SE, CRY_VOLUME, cryFile, FILM_VOLUME, SE_FILES, voiceFile } from "../audio";
 import { Background, backgroundTransform } from "../components/Background";
 import { Dohyo } from "../components/Dohyo";
 import { StickerText } from "../components/Sticker";
-import { BOUT_CRY_DELAY, beatCrier, boutVoiceKey } from "../data/timeline";
+import { BOUT_CRY_DELAY, beatCrier, boutVoiceKey, CRY_IN_FILM } from "../data/timeline";
 import type { AudioAvailability, BeatTiming, BoutBeat, Episode, SceneTiming } from "../data/types";
 import { Dinos3D } from "../three/Dino3D";
 import { MODEL_INFO, modelOf } from "../three/models";
@@ -40,8 +40,10 @@ const captionFrom = (b: BeatTiming) => {
 /** 押し合いのときに鳴らす音（場面の頭からのフレーム） */
 const THUMPS: Partial<Record<BoutBeat, number>> = { charge: BOUT.rush, comeback: 5, finish: BOUT.plop };
 
-/** おすもうの取組。2ひきを1つのキャンバスで向き合わせて、場面ごとにナレーションする */
-export const BoutScene: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAvailability }> = ({ episode, timing, audio }) => {
+type Props = { episode: Episode; timing: SceneTiming; audio: AudioAvailability };
+
+/** かわいい絵の取組。2ひきを1つのキャンバスで向き合わせる */
+const CuteBout: React.FC<Props> = ({ episode, timing, audio }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const bout = episode.bout!;
@@ -90,7 +92,6 @@ export const BoutScene: React.FC<{ episode: Episode; timing: SceneTiming; audio:
     },
   ];
 
-  const thump = ACTION_SE.headbutt;
   return (
     <>
       <Background shake={now.shake} frameOffset={timing.from} />
@@ -98,6 +99,26 @@ export const BoutScene: React.FC<{ episode: Episode; timing: SceneTiming; audio:
         <Dohyo camera={CAMERA} width={width} height={height} radius={BOUT.ringRadius} />
         <Dinos3D items={items} width={width} height={height} camera={CAMERA} />
       </AbsoluteFill>
+    </>
+  );
+};
+
+/** おすもうの取組。リアルな映像（bout.film）があればそれを、なければかわいい絵を写して、場面ごとの文字とナレーションを重ねる */
+export const BoutScene: React.FC<Props> = ({ episode, timing, audio }) => {
+  const bout = episode.bout!;
+  const beats = timing.beats ?? [];
+  const east = episode.dinos.find((d) => d.id === bout.east)!;
+  const west = episode.dinos.find((d) => d.id === bout.west)!;
+  const thump = ACTION_SE.headbutt;
+  return (
+    <>
+      {timing.boutFilm ? (
+        <AbsoluteFill style={{ backgroundColor: "#10160d" }}>
+          <OffthreadVideo src={staticFile(bout.film!)} volume={FILM_VOLUME} style={{ width: "100%", height: "100%" }} />
+        </AbsoluteFill>
+      ) : (
+        <CuteBout episode={episode} timing={timing} audio={audio} />
+      )}
 
       {beats.map((b) => {
         const text = bout.captions?.[b.beat];
@@ -107,7 +128,7 @@ export const BoutScene: React.FC<{ episode: Episode; timing: SceneTiming; audio:
         return (
           <Sequence key={b.beat} from={from} durationInFrames={Math.max(1, until - from)} layout="none">
             <div style={{ position: "absolute", top: 70, left: 0, right: 0 }}>
-              <StickerText text={text} size={b.beat === "winner" ? 130 : 170} delay={0} colors={[west.color, "#ffb938", "#ff7b54", east.color]} />
+              <StickerText text={text} size={b.beat !== "winner" ? 170 : timing.boutFilm ? 100 : 130} delay={0} colors={[west.color, "#ffb938", "#ff7b54", east.color]} />
             </div>
             {audio.se[SE_FILES.pop] ? <Audio src={staticFile(SE_FILES.pop)} volume={0.6} /> : null}
           </Sequence>
@@ -123,7 +144,8 @@ export const BoutScene: React.FC<{ episode: Episode; timing: SceneTiming; audio:
       )}
       {beats.map((b) => {
         const kind = beatCrier(episode, b.beat);
-        return kind && audio.cries[kind] ? (
+        // リアルな映像の音には、ティラノの声がもう入っている
+        return kind && audio.cries[kind] && !(timing.boutFilm && CRY_IN_FILM.includes(kind)) ? (
           <Sequence key={b.beat} from={b.from + BOUT_CRY_DELAY} layout="none">
             <Audio src={staticFile(cryFile(kind))} volume={CRY_VOLUME} />
           </Sequence>

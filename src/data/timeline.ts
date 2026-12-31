@@ -95,7 +95,7 @@ export const CRY_IN_FILM: DinoKind[] = ["trex"];
 
 /** その回で使う映像のファイル（public の中の場所） */
 export const clipFilesOf = (episode: Episode): string[] =>
-  [episode.opening.film, ...episode.dinos.flatMap((d) => [d.real?.file, d.film]), episode.ending.film].filter((f) => f !== undefined);
+  [episode.opening.film, ...episode.dinos.flatMap((d) => [d.real?.file, d.film]), episode.bout?.film, episode.ending.film].filter((f) => f !== undefined);
 /** オープニングで、恐竜がみんな止まるまでの長さ（シーンの長さに対する割合） */
 export const PARADE_ARRIVE = 0.72;
 
@@ -166,6 +166,7 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
     const total = beats.reduce((n, b) => n + b.duration, 0);
     push("bout", 0, { hasVoice: false, voiceFrames: 0 }, total);
     scenes[scenes.length - 1].beats = beats;
+    if (episode.bout.film && clips.includes(episode.bout.film)) scenes[scenes.length - 1].boutFilm = true;
   }
 
   // エンディング：なき声があるときは、ナレーションのあとに1ぴきずつ鳴く時間をとる

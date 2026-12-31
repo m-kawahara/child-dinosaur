@@ -7,6 +7,7 @@ import { trexMotion } from "./clip.js";
 import { brachioPose, flightPath, flyPose, stegoPose, trikePose } from "./clips.js";
 import { applyQuad, handheld, hold, planWalk, ss, TAU, thud, track } from "./motion.js";
 import { applyFly, applyPose, restBall } from "./rig.js";
+import { bout } from "./sumo.js";
 
 const NEVER = 1e4; // 起こらない動きの時刻
 const cryJaw = (s, long) => track([[s - 0.06, 0], [s + 0.16, 0.8], [s + 0.4 * long, 1], [s + 0.8 * long, 0.75], [s + long + 0.1, 0]]);
@@ -126,5 +127,7 @@ function thumbnail(m, b) {
   return together(m, b, walkers, { m: cast.pteranodon, pose: fly, apply: applyFly }, { camera, center: [1, 4.5, -2], radius: 19, plain: PLAIN, clear: [[-2, -7, -0.6, 8, 1.3]] });
 }
 
-/** だい1わの、みんなの映像 */
-export const GROUPS = { opening, ending, thumbnail };
+/** 何びきもいっしょに出る映像：だい1わのオープニング・エンディング・サムネイルと、だい2わの取組（sumo.js） */
+export const GROUPS = { opening, ending, thumbnail, bout };
+/** その映像に出る恐竜 */
+export const castOf = (part) => (part === "bout" ? ["trex", "triceratops"] : GROUPS[part] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [part]);

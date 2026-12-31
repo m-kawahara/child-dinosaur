@@ -1,6 +1,6 @@
 // できあがったモデル（model.bin / model.json。ほかの恐竜は <名前>.bin / <名前>.json）を読んで、骨・歯・目をつける。
 import * as THREE from "three";
-import { eyeFrag, plainVert, skinFrag, skinVert, toothFrag } from "./shaders.js";
+import { clothFrag, eyeFrag, plainVert, skinFrag, skinVert, toothFrag } from "./shaders.js";
 
 /** 骨組み。rest は骨の付け根、tail は先の、もとの場所 */
 export function makeSkeleton(meta) {
@@ -80,6 +80,92 @@ export async function loadTrex(engine, tex, base, name = "model") {
   });
   engine.scene.add(group);
   return { group, bones, rest, tail, restPos, eyes, gape: meta.gape, meta, body };
+}
+
+/** まわしの場所（体の前後 x）・はば・色 */
+const MAWASHI = {
+  trex: { x: 1.32, half: 0.34, color: [0.018, 0.05, 0.3] },
+  triceratops: { x: 1.12, half: 0.34, color: [0.4, 0.37, 0.31] },
+};
+/**
+ * まわし：胴の形を測って、少し浮かせた帯をまく。背中に結び目、下にさがり（ひも）をつける。
+ * 重みは、いちばん近い肌からもらうので、体が曲がってもいっしょに動く
+ */
+export function addMawashi(engine, tex, m, kind) {
+  const { x: X, half, color } = MAWASHI[kind], src = m.body.geometry.attributes, names = m.meta.bones.map((b) => b.name);
+  const limb = names.map((n) => /thigh|shin|foot|toe|Arm|arm|hand|finger/.test(n)), P = src.position.array, SI = src.skinIndex.array, SW = src.skinWeight.array;
+  const COLS = 10, SEG = 120, TAU = Math.PI * 2, near = [];
+  for (let i = 0; i < src.position.count; i++) {
+    if (Math.abs(P[i * 3] - X) > half + 0.1) continue;
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (limb[SI[i * 4 + k]]) w += SW[i * 4 + k];
+    if (w < 128) near.push(i);
+  }
+  let top = -9, bottom = 9;
+  for (const i of near) [top, bottom] = [Math.max(top, P[i * 3 + 1]), Math.min(bottom, P[i * 3 + 1])];
+  const cy = (top + bottom) / 2;
+  // 向きごとの、胴の太さ（いちばん外の肌）
+  const rings = Array.from({ length: COLS + 1 }, (_, c) => {
+    const x = X + half * ((2 * c) / COLS - 1), best = Array.from({ length: SEG }, () => ({ d: 0, i: -1 }));
+    for (const i of near) {
+      if (Math.abs(P[i * 3] - x) > 0.07) continue;
+      const y = P[i * 3 + 1] - cy, z = P[i * 3 + 2], d = Math.hypot(y, z), s = Math.floor(((Math.atan2(y, z) / TAU + 1) % 1) * SEG);
+      if (d > best[s].d) best[s] = { d, i };
+    }
+    for (let s = 0; s < SEG; s++) for (let k = 1; best[s].i < 0 && k < SEG; k++) for (const o of [s + k, s - k + SEG]) if (best[o % SEG].i >= 0 && best[s].i < 0) best[s] = { ...best[o % SEG] };
+    return best.map((q, s) => ({ x, i: q.i, d: [-3, -2, -1, 0, 1, 2, 3].reduce((v, k) => v + best[(s + k + SEG) % SEG].d, 0) / 7 }));
+  });
+  const pos = [], uv = [], si = [], sw = [], idx = [];
+  const put = (x, y, z, u, v, i) => {
+    pos.push(x, y, z);
+    uv.push(u, v);
+    for (let k = 0; k < 4; k++) {
+      si.push(SI[i * 4 + k]);
+      sw.push(SW[i * 4 + k] / 255);
+    }
+    return pos.length / 3 - 1;
+  };
+  const grid = (rows, cols, at) => {
+    const start = pos.length / 3;
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) at(r, c);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const p = start + r * (cols + 1) + c, q = p + cols + 1;
+      idx.push(p, q, p + 1, p + 1, q, q + 1);
+    }
+  };
+  const skinAt = (c, s) => rings[c][((s % SEG) + SEG) % SEG];
+  grid(COLS, SEG, (c, s) => {
+    const q = skinAt(c, s), a = ((s + 0.5) / SEG) * TAU, edge = Math.min(c, COLS - c), d = q.d + (edge === 0 ? -0.03 : edge === 1 ? 0.05 : 0.065);
+    put(q.x, cy + d * Math.sin(a), d * Math.cos(a), c / COLS, (s / SEG) * 9, q.i);
+  });
+  // 結び目：背中の上の、ふっくらした布のたば
+  const back = skinAt(COLS / 2, SEG / 4), ball = (x0, y0, z0, rx, ry, rz) => grid(12, 20, (r, c) => {
+    const a = (r / 12) * Math.PI, b = (c / 20) * TAU, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.7;
+    put(x0 + rx * sq(Math.sin(a) * Math.cos(b)), y0 + ry * sq(Math.cos(a)), z0 + rz * sq(Math.sin(a) * Math.sin(b)), 0.5 + 0.4 * Math.cos(b), (r / 12) * 0.5, back.i);
+  });
+  ball(X, cy + back.d + 0.1, 0, 0.17, 0.13, 0.17);
+  ball(X - 0.27, cy + back.d + 0.1, 0, 0.17, 0.09, 0.26);
+  ball(X + 0.25, cy + back.d + 0.09, 0, 0.15, 0.08, 0.2);
+  // さがり：帯の下のほうから、まっすぐたれるひも
+  for (let k = 0; k < 15; k++) {
+    const s = Math.round(SEG * (0.59 + 0.32 * ((k + 0.5) / 15))), q = skinAt(COLS / 2, s), a = ((s + 0.5) / SEG) * TAU, d = q.d + 0.07, y0 = cy + d * Math.sin(a), z0 = d * Math.cos(a);
+    grid(8, 8, (r, c) => {
+      const b = (c / 8) * TAU, rad = 0.024 * (r === 8 ? 0.2 : 1);
+      put(X + 0.08 * Math.sin(k * 2.4) + rad * Math.cos(b), y0 + 0.05 - (0.46 * r) / 8, z0 + rad * Math.sin(b), 0.5, 0.1 * r, q.i);
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(sw, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const mesh = new THREE.SkinnedMesh(g, new THREE.ShaderMaterial({ vertexShader: plainVert, fragmentShader: clothFrag, side: THREE.DoubleSide, uniforms: { ...engine.u, uNoise: { value: tex.noise }, uDye: { value: new THREE.Vector3(...color) } } }));
+  m.group.add(mesh);
+  mesh.bind(m.body.skeleton, m.body.bindMatrix);
+  mesh.frustumCulled = false;
+  engine.caster(mesh);
 }
 
 function teethGeometry(teeth) {

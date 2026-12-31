@@ -1,6 +1,7 @@
 // リアルな場面の映像を、はじめから終わりまで自動で作る。
 //   npm run film                      だい1わの全部：コマを描く → 音をつけてまとめる → 文字と声を重ねて書き出す
 //   npm run film -- --sample          場面ごとに 4 コマだけ描いて、全部でかかる時間を見積もる
+//   npm run film -- --episode=episode2  だい2わ（おすもうの取組だけがリアルな映像。ほかはかわいい絵のまま）
 //   npm run film -- --parts=trex      一部だけ（コンマで区切る。書き出しはしない）
 // とちゅうで止めても、もう一度実行すると、描き終わったコマの続きから始める。
 // できるもの：public/film/<回>/*.mp4・thumbnail.jpg、out/<回>-realistic.mp4、out/<回>-realistic-thumb.png
@@ -17,11 +18,12 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, rea
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sceneTiming } from "../experiments/realistic-trex/v3/film.mjs";
+import { castOf } from "../experiments/realistic-trex/v3/group.js";
+import { BOUT_BEATS, boutVoiceKey } from "../src/data/timeline.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const V3 = join(root, "experiments", "realistic-trex", "v3"), OUT = join(root, "out", "realistic-trex-v3"), FRAMES = join(OUT, "frames");
 const PORT = 5179; // 手で動かす serve.mjs（5178）とぶつからないように
-const KINDS = ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"];
 const CHUNK = 240; // 1回ページを開いて描くコマの数
 const SAMPLE = 4;
 
@@ -42,9 +44,14 @@ const clock = (s) => (s < 90 ? `${Math.round(s)} 秒` : s < 5400 ? `${Math.round
 const { [EPISODE]: episode } = await import(`../src/data/${EPISODE}.ts`);
 const read = (path) => (existsSync(join(root, path)) ? JSON.parse(readFileSync(join(root, path), "utf8")) : {});
 if (!existsSync(join(root, "public", "cries", "cries.json"))) node("scripts/generate-cries.mjs");
-const silent = ["opening", ...episode.dinos.map((d) => d.id), "ending"].filter((k) => !(k in read(`public/voice/${EPISODE}/durations.json`)));
-if (silent.length && !args["no-voice"]) stop(`ナレーションがまだありません（${silent.join("・")}）。先に npm run voice を実行してください（声の長さで、場面の長さが決まるため）`);
-for (const kind of KINDS) {
+/** リアルな映像を使う場面（data に film の場所が書いてあるもの） */
+const EPISODE_PARTS = [
+  episode.thumbnail && "thumbnail", episode.opening.film && "opening", ...episode.dinos.map((d) => d.film && d.id), episode.bout?.film && "bout", episode.ending.film && "ending",
+].filter(Boolean);
+const lines = ["opening", ...episode.dinos.map((d) => d.id), ...(episode.bout ? BOUT_BEATS.map(boutVoiceKey) : []), "ending"];
+const silent = lines.filter((k) => !(k in read(`public/voice/${EPISODE}/durations.json`)));
+if (silent.length && !args["no-voice"]) stop(`ナレーションがまだありません（${silent.join("・")}）。先に npm run voice${EPISODE === "episode1" ? "" : ` -- --episode ${EPISODE}`} を実行してください（声の長さで、場面の長さが決まるため）`);
+for (const kind of new Set((typeof args.parts === "string" ? args.parts.split(",") : EPISODE_PARTS).flatMap(castOf))) {
   const name = kind === "trex" ? "model" : kind;
   if (["bin", "json"].some((ext) => !existsSync(join(OUT, `${name}.${ext}`)))) {
     console.log(`体を作ります：${kind}`);
@@ -70,7 +77,7 @@ const whole = (path) => {
   return end[0] === 0xff && end[1] === 0xd9;
 };
 mkdirSync(FRAMES, { recursive: true });
-const all = ["thumbnail", "opening", ...episode.dinos.map((d) => d.id), "ending"], parts = [];
+const all = EPISODE_PARTS, parts = [];
 for (const part of typeof args.parts === "string" ? args.parts.split(",") : all) {
   const timing = await sceneTiming(EPISODE, part);
   if (!timing) stop(`リアルな映像を使わない場面です：${part}`);
@@ -171,6 +178,6 @@ server.kill();
 for (const { part } of parts) node(join(V3, "make-film.mjs"), EPISODE, part, String(size.fps));
 if (!args.parts) {
   remotion("render", EPISODE, `out/${EPISODE}-realistic.mp4`);
-  remotion("still", `thumbnail-${EPISODE}`, `out/${EPISODE}-realistic-thumb.png`);
-  console.log(`\nできました：out/${EPISODE}-realistic.mp4 と out/${EPISODE}-realistic-thumb.png`);
+  if (EPISODE_PARTS.includes("thumbnail")) remotion("still", `thumbnail-${EPISODE}`, `out/${EPISODE}-realistic-thumb.png`);
+  console.log(`\nできました：out/${EPISODE}-realistic.mp4${EPISODE_PARTS.includes("thumbnail") ? ` と out/${EPISODE}-realistic-thumb.png` : ""}`);
 }

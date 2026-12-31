@@ -10,12 +10,14 @@ import { applyQuad, handheld, hold, mix, planTrip, ss, TAU, thud, track } from "
 import { applyFly, applyPose, restBall } from "./rig.js";
 
 /** timeline.ts の場面の時間（フレーム）を、上の b（秒）に直す。group は、みんながそろう場面（group.js の b になる） */
-export const filmBeats = ({ duration, voiceStart, voiceFrames, film, group }, fps = 30) => ({
+export const filmBeats = ({ duration, voiceStart, voiceFrames, film, group, beats, cries }, fps = 30) => ({
   seconds: duration / fps, voice: [voiceStart / fps, (voiceStart + voiceFrames) / fps],
   ...(film && {
     stop: film.enter / fps, go: film.exitStart / fps,
     acts: film.acts.map(({ from, cry, hits }) => ({ from: from / fps, cry: (from + cry) / fps, hits: hits.map((h) => (from + h) / fps) })),
   }),
+  // 取組（sumo.js）：場面ごとの時間
+  ...(beats && { cries, beats: Object.fromEntries(beats.map((q) => [q.beat, { from: q.from / fps, to: (q.from + q.duration) / fps, voice: [q.voiceStart / fps, (q.voiceStart + q.voiceFrames) / fps] }])) }),
   ...(group && { arrive: group.arrive / fps, cries: group.cries, acts: Object.fromEntries(group.acts.map(({ id, from }) => [id, from / fps])) }),
 });
 /** その時刻のカメラ（や動き）に切りかえる */
