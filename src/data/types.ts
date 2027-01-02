@@ -37,7 +37,27 @@ export type RealClip = {
   narration: string;
 };
 
-export type VoiceSettings = {
+export type VoiceSettings = VoicevoxSettings | IrodoriSettings;
+
+/** Irodori-TTS で作る声（scripts/irodori/）。読み方の台本は src/data/<回>.voice.ts */
+export type IrodoriSettings = {
+  engine: "irodori";
+  /** 声の見本（リポジトリの中の場所）。この声をまねて、全部の文を読む */
+  ref: string;
+  /** 全体の話し方（日本語の説明文） */
+  style: string;
+  /** 乱数の種。数を変えると、同じ台本でも読み方が少し変わる。lines の seed で、文ごとにも変えられる */
+  seed: number;
+  /** 声の長さの倍率（1 がふつう。大きいほどゆっくり） */
+  slow?: number;
+  credit: string;
+};
+
+/** 読み方の台本。キーは VoiceDurations と同じ */
+export type VoiceScript = Record<string, { text: string; seed?: number }>;
+
+export type VoicevoxSettings = {
+  engine?: undefined;
   /** VOICEVOX の話者ID（`npm run voice -- --list` で一覧） */
   speaker: number;
   /** 話す速さ（1 が普通） */

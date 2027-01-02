@@ -186,19 +186,20 @@ npm run sea -- --photo             # 写真。out/realistic-<名前>.png（2560x
 
 ```sh
 npm run sea:sounds   # BGM と効果音（数秒。全部プログラムで合成。素材サイトのクレジットは要らない）
-npm run voice:3      # ナレーション（VOICEVOX を起動しておく）
+npm run voice:3      # ナレーション（Irodori-TTS。入れ方は「ナレーション（Irodori-TTS）」）
 npm run film:3       # 全部描いて、out/episode3-realistic.mp4 と out/episode3-realistic-thumb.png に書き出す
 ```
 
 | どこを変える | ファイル |
 | --- | --- |
-| ナレーション・題名・大きさくらべの文字（`meet`） | `src/data/episode3.ts` |
+| 題名・大きさくらべの文字（`meet`） | `src/data/episode3.ts` |
+| ナレーションの文・話し方の指示 | `src/data/episode3.voice.ts` |
 | 場面の時間（見せ場の長さ・口をとじる時刻など） | `src/data/timeline.ts` の `FILMS` |
 | 泳ぎ・カメラ・魚・水の音 | `experiments/realistic-trex/v3/sea-films.js` |
 | BGM・効果音 | `scripts/generate-sea-sounds.mjs` |
 | 大きさくらべの画面 | `src/scenes/MeetScene.tsx` |
 
-- ナレーションは画面に出ないので、漢字まじりで書く。ひらがなの「はが」「はちゅうるい」は、VOICEVOX が「わが」「わちゅうるい」と読んでしまう
+- ナレーションは画面に出ない。読みまちがえやすい漢字は、ひらがなかカタカナで書く（「爬虫類」→「ハチュウルイ」）
 - なき声は、どちらも想像で作ったもの。映像の音に入っている
 
 ## ナレーション（VOICEVOX）
@@ -215,6 +216,24 @@ npm run film:3       # 全部描いて、out/episode3-realistic.mp4 と out/epis
 ナレーションの文章を変えたら、もう一度 `npm run voice`（だい2わ は `npm run voice:2`）を実行してください。シーンの時間を確かめるときは `node scripts/print-timeline.mjs episode2`。
 
 `public/voice/`・`public/cries/`・`public/real/`・`public/film/`・`public/bgm/`・`public/se/` は git に入れていません。音声・なき声・「ほんもの」の映像は作り直せますし、BGM・効果音は素材サイトの規約で再配布できないことが多いためです。YouTube に出した回の音声や素材は、書き出した MP4 といっしょに git の外（クラウドドライブなど）に保存しておいてください。
+
+## ナレーション（Irodori-TTS）
+
+だい3わのナレーションは、話し方を言葉で指示できる [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（MIT ライセンス）で作ります。GPU がなくても動きます（1文1分ほど）。
+
+1. このリポジトリのとなりに入れる（初回だけ。声のモデル約5GBは、最初に使うときに自動で入る）
+   ```sh
+   git clone https://github.com/Aratako/Irodori-TTS.git
+   cd Irodori-TTS
+   uv sync --extra cpu    # NVIDIA の GPU があれば --extra cu128
+   ```
+   ほかの場所に入れたときは、環境変数 `IRODORI_DIR` にその場所を書く
+2. `npm run voice:3`（1文だけなら `npm run voice:3 -- --only mosasaurus`）
+
+- 声は `scripts/irodori/voices/` の見本をまねる。見本を変えると、全部の文の声が変わる
+- 文の中の `[excited]` などは話し方の指示で、声には出ない。1文に1〜3こくらいがよい
+- 読み方が気に入らないときは、`seed` の数を変える（同じ台本でも読み方が変わる）
+- 声の長さが変わったら、映像も描き直す（`npm run film:3`）
 
 ## BGM・効果音
 
@@ -259,7 +278,7 @@ npm run film:3       # 全部描いて、out/episode3-realistic.mp4 と out/epis
 
 ## YouTube に出す前に
 
-- 概要欄にクレジットを書く：`VOICEVOX:（キャラクター名）`、BGM・効果音のサイト名
+- 概要欄にクレジットを書く：`VOICEVOX:（キャラクター名）`（だい3わは `src/data/episode3.ts` の `credit`）、BGM・効果音のサイト名
 - リアルなティラノサウルスが出る動画では、もとにした絵のクレジットも概要欄に書く（CC BY 3.0 の条件）：
   `ティラノサウルスのデザインは "Tyrannosaurus Rex colored" (myfavoritedinosaur.com and LadyofHats, CC BY 3.0) をもとに、3D に作り変えたものです。 https://commons.wikimedia.org/wiki/File:Tyrannosaurus_Rex_colored.png / https://creativecommons.org/licenses/by/3.0/`
 - 「子ども向け」に設定する（COPPA の決まり）
