@@ -236,9 +236,11 @@ export class Engine {
       }
     };
     refresh();
+    const step = v3(0, 0, 0);
     for (let i = 0; i < passes; i++) {
       if (onStep) {
-        onStep((i + 0.5) / passes);
+        const moved = onStep((i + 0.5) / passes); // カメラがいっしょに動くなら、コマの頭から動いた量
+        if (moved) step.set(...moved);
         refresh();
       }
       // 太陽
@@ -259,7 +261,7 @@ export class Engine {
       // カメラ：レンズの中の位置と、画素の中の位置
       const [lx, ly] = disk(halton(i + seed, 5), halton(i + seed, 7)).map((q) => q * (view.aperture ?? 0));
       const jx = halton(i + seed, 11) + halton(i + seed, 13) - 1, jy = halton(i + seed, 17) + halton(i + seed, 19) - 1;
-      cam.position.copy(eye).addScaledVector(right, lx).addScaledVector(up, ly);
+      cam.position.copy(eye).add(step).addScaledVector(right, lx).addScaledVector(up, ly);
       cam.matrix.makeBasis(right, up, zAxis).setPosition(cam.position);
       cam.matrixAutoUpdate = false;
       cam.updateMatrixWorld(true);

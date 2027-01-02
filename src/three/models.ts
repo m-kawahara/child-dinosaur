@@ -1,4 +1,4 @@
-import type { DinoKind } from "../data/types";
+import type { CuteKind, DinoKind } from "../data/types";
 import { BRACHIOSAURUS_STRIDE_WORLD } from "./brachiosaurusRig";
 import type { DinoModelName } from "./dinoAsset";
 import { STEGOSAURUS_STRIDE_WORLD } from "./stegosaurusRig";
@@ -18,5 +18,5 @@ export const MODEL_INFO: Record<DinoModelName, { back: number; front: number; he
   pteranodon: { back: -0.7, front: 2.13, height: 0.96, strideWorld: 0, flies: true },
 };
 
-/** 恐竜の種類ごとの 3D モデル（今は種類と同じ名前） */
-export const modelOf = (kind: DinoKind): DinoModelName => kind;
+/** 恐竜の種類ごとの 3D モデル（今は種類と同じ名前）。海のは虫類にはないので、海の回ではよばない */
+export const modelOf = (kind: DinoKind): DinoModelName => kind as CuteKind;

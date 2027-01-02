@@ -23,6 +23,8 @@ export const actionAt = (action: DinoAction, t: number): ActionResult => {
   if (t < 0 || t > len) return action === "fly" ? { ...none, pose: flapPose(t) } : none;
 
   switch (action) {
+    case "chomp": // 海のは虫類の動きは、リアルな映像の中だけにある
+      return none;
     case "roar": {
       const jaw = interpolate(t, [0, 8, 45, 58], [0, 1, 1, 0], clamp);
       return {

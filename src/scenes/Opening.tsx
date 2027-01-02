@@ -3,8 +3,9 @@ import { AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile, useCurrentFr
 import { blinkAt } from "../animation/walk";
 import { FILM_VOLUME, SE_FILES, voiceFile } from "../audio";
 import { Background, backgroundTransform } from "../components/Background";
+import { SeaBackdrop } from "../components/SeaBackdrop";
 import { Pill, StickerText } from "../components/Sticker";
-import { PARADE_ARRIVE } from "../data/timeline";
+import { isSeaEpisode, PARADE_ARRIVE } from "../data/timeline";
 import type { AudioAvailability, Episode, SceneTiming } from "../data/types";
 import { type Dino3DItem, Dinos3D } from "../three/Dino3D";
 import { modelOf } from "../three/models";
@@ -54,10 +55,11 @@ const Parade: React.FC<{ episode: Episode; timing: SceneTiming }> = ({ episode, 
 };
 
 export const Opening: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAvailability }> = ({ episode, timing, audio }) => {
+  const titleSe = episode.se?.title ?? SE_FILES.title;
   const titleChars = episode.title.replace(/\s/g, "").length;
   return (
     <>
-      {timing.group ? <GroupFilm file={episode.opening.film!} /> : <Parade episode={episode} timing={timing} />}
+      {timing.group ? <GroupFilm file={episode.opening.film!} /> : isSeaEpisode(episode) ? <SeaBackdrop /> : <Parade episode={episode} timing={timing} />}
       {/* リアルな映像では、題名のすぐ下にブラキオサウルスの顔がくるので、少し上に出して、弾むときも下がらないようにする */}
       <div style={{ position: "absolute", top: timing.group ? 36 : 60, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 22 }}>
         <Pill size={46} delay={2} rotate={-3}>
@@ -75,9 +77,9 @@ export const Opening: React.FC<{ episode: Episode; timing: SceneTiming; audio: A
           <Audio src={staticFile(voiceFile(episode.id, "opening"))} />
         </Sequence>
       ) : null}
-      {audio.se[SE_FILES.title] ? (
+      {audio.se[titleSe] ? (
         <Sequence from={10} durationInFrames={60} layout="none">
-          <Audio src={staticFile(SE_FILES.title)} volume={0.6} />
+          <Audio src={staticFile(titleSe)} volume={0.6} />
         </Sequence>
       ) : null}
     </>

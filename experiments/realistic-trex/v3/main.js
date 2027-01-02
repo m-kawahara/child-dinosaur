@@ -320,10 +320,14 @@ async function renderClip(engine, trex, canvas, clip, { forest, name, food, sea 
     if (q.has("fov")) cam.fov = num("fov");
     // ピントは目に。影の計算は、体のまわりだけ細かく
     const p = V(...cam.pos), axis = V(...cam.target).sub(p).normalize();
-    cam.focus = eye.clone().sub(p).dot(axis) + 0.35;
+    cam.focus = Math.max(1.2, eye.clone().sub(p).dot(axis) + 0.35); // 顔がカメラの横を通りすぎても、ピントがうしろへ行かないように
     cam.aperture *= forest || sea ? num("lens", 1) : 0; // 重ねる回数が少ない試し描きでは、ぼけを小さくする
     engine.focus = clip.focus(now);
-    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => put(t + (shutter * s) / FPS), syncEvery: 8 });
+    await engine.render(cam, { passes: spp, sunSize: 0.03, onStep: (s) => {
+      const now = t + (shutter * s) / FPS, from = clip.carry?.(t), to = from && clip.carry(now);
+      put(now);
+      return to?.map((v, k) => v - from[k]);
+    }, syncEvery: 8 });
     engine.output(sea ? seaLook() : forest ? FOREST_LOOK() : STUDIO_LOOK(), sheet ? [W * (i % cols), H * (Math.ceil(frames.length / cols) - 1 - Math.floor(i / cols)), W, H] : undefined);
     if (!sheet) {
       await saving; // 前のコマの保存を待つあいだに、このコマを描いておく
@@ -358,7 +362,7 @@ async function main() {
 
   const spp = num("spp", 48);
   engine.u.uClay.value = num("clay", 0);
-  const forest = q.get("scene") === "forest", ocean = q.get("scene") === "ocean"; // ocean は、海のは虫類の動画（clip）だけで使える
+  const forest = q.get("scene") === "forest", ocean = q.get("scene") === "ocean"; // ocean は、海のは虫類の動画（clip）と、だい3わの場面（film=episode3）だけで使える
   const room = DINO_ROOM[dino] ?? {};
   const light = ocean ? { ...SEA_LIGHT } : { ...LIGHTS[forest ? "morning" : "studio"], ...(forest && room.light) };
   if (q.has("sun")) light.sunDir = V(...q.get("sun").split(",").map(Number));
@@ -390,7 +394,7 @@ async function main() {
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
       buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), press: 4, wide: room.wide, tall: room.tall });
     }
-  } else if (ocean) sea = buildOcean(engine, tex, clip.ocean);
+  } else if (ocean) sea = buildOcean(engine, tex, { ...clip.ocean, ...(q.has("rock") && { rockDetail: num("rock") }) });
   else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
 

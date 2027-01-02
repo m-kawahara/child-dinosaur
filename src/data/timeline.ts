@@ -1,4 +1,9 @@
-import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, FilmAct, GroupTiming, SceneTiming, VoiceDurations } from "./types";
+import type { BeatTiming, BoutBeat, Cries, DinoAction, DinoEntry, DinoKind, Episode, FilmAct, GroupTiming, SceneTiming, SeaKind, VoiceDurations } from "./types";
+
+/** 海のは虫類（リアルな映像だけで、かわいい絵はない） */
+const SEA_KINDS: DinoKind[] = ["mosasaurus", "plesiosaurus"] satisfies SeaKind[];
+/** 海の中の回か（だい3わ）。映像がまだない所は、かわいい絵の代わりに、海の絵になる */
+export const isSeaEpisode = (episode: Episode) => episode.dinos.every((d) => SEA_KINDS.includes(d.kind));
 
 export const ENTER_FRAMES = 75;
 export const EXIT_FRAMES = 60;
@@ -11,6 +16,7 @@ export const ACTION_FRAMES: Record<DinoAction, number> = {
   longneck: 120,
   tailswing: 80,
   fly: 110,
+  chomp: 60,
 };
 
 /** なき声のあと、ナレーションを始めるまでの間 */
@@ -80,6 +86,23 @@ const FILMS: Partial<Record<DinoKind, { enter: number; exit: number; acts: [Omit
       { length: 76, cry: 30, hits: [58] }, // 急降下して、カメラのすぐ上を通りすぎる
     ],
   },
+  // 海の2ひきは止まらない。enter は、近くまで泳いでくるまで。動きの中身は sea-films.js
+  plesiosaurus: {
+    enter: 110,
+    exit: 80,
+    acts: [
+      { length: 45, cry: 8, hits: [] }, // こちらを見て、小さく鳴く
+      { length: 100, cry: 200, hits: [66] }, // 魚の群れに首をのばして、パクッ（ここでは鳴かない）
+    ],
+  },
+  mosasaurus: {
+    enter: 120,
+    exit: 85,
+    acts: [
+      { length: 80, cry: 14, hits: [18] }, // 大きく口を開けて、うなる
+      { length: 96, cry: 24, hits: [74] }, // 正面から、口を開けてせまってくる
+    ],
+  },
 };
 
 /** 「ほんもの」の映像の、まるい窓がひらく・とじる長さ。このあいだは、かわいい場面も見えて動いている */
@@ -91,11 +114,11 @@ const REAL_VOICE_DELAY = REAL_WIPE;
 export const realVoiceKey = (dinoId: string) => `${dinoId}-real`;
 
 /** なき声がリアルな映像の音に入っている恐竜（リアルなすがたに合わせて、低くひびく声にしてある） */
-export const CRY_IN_FILM: DinoKind[] = ["trex"];
+export const CRY_IN_FILM: DinoKind[] = ["trex", ...SEA_KINDS];
 
 /** その回で使う映像のファイル（public の中の場所） */
 export const clipFilesOf = (episode: Episode): string[] =>
-  [episode.opening.film, ...episode.dinos.flatMap((d) => [d.real?.file, d.film]), episode.bout?.film, episode.ending.film].filter((f) => f !== undefined);
+  [episode.opening.film, ...episode.dinos.flatMap((d) => [d.real?.file, d.film]), episode.bout?.film, episode.meet?.film, episode.ending.film].filter((f) => f !== undefined);
 /** オープニングで、恐竜がみんな止まるまでの長さ（シーンの長さに対する割合） */
 export const PARADE_ARRIVE = 0.72;
 
@@ -169,9 +192,15 @@ export const buildTimeline = (episode: Episode, durations: VoiceDurations, fps: 
     if (episode.bout.film && clips.includes(episode.bout.film)) scenes[scenes.length - 1].boutFilm = true;
   }
 
+  if (episode.meet) {
+    const v = voice("meet", episode.meet.narration);
+    const meet = push("meet", 24, v, Math.max(6 * fps, 24 + v.voiceFrames + fps));
+    addGroup(meet, episode.meet.film, { arrive: 0, acts: [], cries: false });
+  }
+
   // エンディング：なき声があるときは、ナレーションのあとに1ぴきずつ鳴く時間をとる
   const ed = voice("ending", episode.ending.narration);
-  const criers = episode.dinos.filter((d) => cries[d.kind]).length;
+  const criers = episode.dinos.filter((d) => cries[d.kind] || SEA_KINDS.includes(d.kind)).length;
   const goodbye = criers > 0 ? 10 + criers * ENDING_ACTION_GAP + fps : 2 * fps;
   const ending = push("ending", 20, ed, Math.max(6 * fps, 20 + ed.voiceFrames + goodbye));
   const first = endingFirstAction(ending, criers > 0);

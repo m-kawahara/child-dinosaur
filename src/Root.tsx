@@ -37,14 +37,14 @@ const calculateMetadata: CalculateMetadataFunction<DinoIntroProps> = async ({ pr
   const clipFound = await Promise.all(clipFiles.map(exists));
   const clips = clipFiles.filter((_, i) => clipFound[i]);
   const { scenes, total } = buildTimeline(props.episode, durations, FPS, cries, clips);
-  const sePaths = [...Object.values(SE_FILES), ...Object.values(ACTION_SE)].filter((p): p is string => p !== undefined);
+  const sePaths = [...Object.values({ ...SE_FILES, ...props.episode.se }), ...Object.values(ACTION_SE)].filter((p): p is string => p !== undefined);
   const seFound = await Promise.all(sePaths.map(exists));
   return {
     durationInFrames: total,
     props: {
       ...props,
       scenes,
-      audio: { bgm: await exists(BGM_FILE), se: Object.fromEntries(sePaths.map((p, i) => [p, seFound[i]])), cries },
+      audio: { bgm: await exists(props.episode.bgm ?? BGM_FILE), se: Object.fromEntries(sePaths.map((p, i) => [p, seFound[i]])), cries },
     },
   };
 };

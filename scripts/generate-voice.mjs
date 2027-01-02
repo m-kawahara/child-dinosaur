@@ -58,6 +58,7 @@ const allLines = [
   ["opening", episode.opening.narration],
   ...episode.dinos.flatMap((d) => [[d.id, d.narration], ...(d.real ? [[realVoiceKey(d.id), d.real.narration]] : [])]),
   ...(episode.bout ? BOUT_BEATS.map((beat) => [boutVoiceKey(beat), episode.bout.lines[beat]]) : []),
+  ...(episode.meet ? [["meet", episode.meet.narration]] : []),
   ["ending", episode.ending.narration],
 ];
 const lines = values.only ? allLines.filter(([key]) => key === values.only) : allLines;

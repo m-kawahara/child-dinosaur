@@ -2,6 +2,8 @@ import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
 import { INK } from "./components/Background";
 import { Pill, StickerText } from "./components/Sticker";
+import { SeaBackdrop } from "./components/SeaBackdrop";
+import { isSeaEpisode } from "./data/timeline";
 import type { Episode } from "./data/types";
 import { episodeNumber } from "./scenes/Opening";
 import { type Dino3DItem, Dinos3D } from "./three/Dino3D";
@@ -70,7 +72,7 @@ export type ThumbnailProps = {
 /** 1920x1080 で組んで 1280x720 に縮める */
 export const Thumbnail: React.FC<ThumbnailProps> = ({ episode, photo }) => (
   <AbsoluteFill style={{ width: 1920, height: 1080, transform: "scale(0.6667)", transformOrigin: "top left", background: "#ffd95a" }}>
-    {photo ? <Img src={staticFile(episode.thumbnail!)} style={{ position: "absolute", width: 1920, height: 1080 }} /> : <Drawing episode={episode} />}
+    {photo ? <Img src={staticFile(episode.thumbnail!)} style={{ position: "absolute", width: 1920, height: 1080 }} /> : isSeaEpisode(episode) ? <SeaBackdrop /> : <Drawing episode={episode} />}
     {episode.bout ? (
       <div style={{ position: "absolute", left: 0, right: 0, top: 440 }}>
         <StickerText text="VS" size={210} colors={["#ff4d4d", "#ffffff"]} letterSpacing={-6} />
