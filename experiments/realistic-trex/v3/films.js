@@ -8,6 +8,7 @@ import { biteTip, brachioBranch, brachioPose, chase, clearPath, FLAP, flightPath
 import { groupOf } from "./group.js";
 import { applyQuad, handheld, hold, mix, planTrip, ss, TAU, thud, track } from "./motion.js";
 import { applyFly, applyPose, restBall } from "./rig.js";
+import { SEA_DINOS } from "./sea-films.js";
 
 /** timeline.ts の場面の時間（フレーム）を、上の b（秒）に直す。group は、みんながそろう場面（group.js の b になる） */
 export const filmBeats = ({ duration, voiceStart, voiceFrames, film, group, beats, cries }, fps = 30) => ({
@@ -285,6 +286,6 @@ function pteranodon(m, b) {
   };
 }
 
-const DINOS = { trex, triceratops, brachiosaurus, stegosaurus, pteranodon };
+const DINOS = { ...SEA_DINOS, trex, triceratops, brachiosaurus, stegosaurus, pteranodon };
 /** その回の、その場面を作る関数（恐竜1ぴきの場面か、みんながそろう映像） */
 export const filmOf = (episode, part) => groupOf(episode, part) ?? DINOS[part];

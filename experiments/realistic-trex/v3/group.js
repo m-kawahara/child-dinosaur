@@ -7,6 +7,7 @@ import { trexMotion } from "./clip.js";
 import { brachioPose, flightPath, flyPose, stegoPose, trikePose } from "./clips.js";
 import { applyQuad, handheld, hold, planWalk, ss, TAU, thud, track } from "./motion.js";
 import { applyFly, applyPose, restBall } from "./rig.js";
+import { isSea, SEA_GROUPS } from "./sea-films.js";
 import { bout, RING } from "./sumo.js";
 
 const NEVER = 1e4; // 起こらない動きの時刻
@@ -176,6 +177,6 @@ export const GROUPS = { opening, ending, thumbnail, bout };
 const SUMO = { opening: sumoOpening, ending: sumoEnding, thumbnail: sumoThumbnail };
 export const isSumo = (episode) => episode === "episode2";
 /** その回の、みんなの映像。なければ undefined（恐竜1ぴきの場面） */
-export const groupOf = (episode, part) => (isSumo(episode) && SUMO[part]) || GROUPS[part];
+export const groupOf = (episode, part) => (isSea(episode) ? SEA_GROUPS[part] : (isSumo(episode) && SUMO[part]) || GROUPS[part]);
 /** その映像に出る恐竜 */
-export const castOf = (part, episode) => (part === "bout" || (isSumo(episode) && SUMO[part]) ? ["trex", "triceratops"] : GROUPS[part] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [part]);
+export const castOf = (part, episode) => (isSea(episode) ? (SEA_GROUPS[part] ? ["mosasaurus", "plesiosaurus"] : [part]) : part === "bout" || (isSumo(episode) && SUMO[part]) ? ["trex", "triceratops"] : GROUPS[part] ? ["trex", "triceratops", "brachiosaurus", "stegosaurus", "pteranodon"] : [part]);

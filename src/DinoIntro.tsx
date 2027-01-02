@@ -1,12 +1,14 @@
 import React from "react";
 import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useVideoConfig } from "remotion";
 import { BGM_FILE, voiceFile } from "./audio";
-import { realVoiceKey } from "./data/timeline";
+import { isSeaEpisode, realVoiceKey } from "./data/timeline";
+import { SeaBackdrop } from "./components/SeaBackdrop";
 import type { AudioAvailability, Episode, SceneTiming } from "./data/types";
 import { BoutScene } from "./scenes/BoutScene";
 import { DinoScene } from "./scenes/DinoScene";
 import { Ending } from "./scenes/Ending";
 import { FilmScene } from "./scenes/FilmScene";
+import { MeetScene } from "./scenes/MeetScene";
 import { Opening } from "./scenes/Opening";
 import { Dino3DScene, has3D } from "./scenes/Dino3DScene";
 import { SceneWithReal } from "./scenes/RealCut";
@@ -48,10 +50,14 @@ export const DinoIntro: React.FC<DinoIntroProps> = ({ episode, scenes, audio }) 
             <Opening episode={episode} timing={t} audio={audio} />
           ) : t.key === "ending" ? (
             <Ending episode={episode} timing={t} audio={audio} />
+          ) : t.key === "meet" ? (
+            <MeetScene episode={episode} timing={t} audio={audio} />
           ) : t.key === "bout" ? (
             <BoutScene episode={episode} timing={t} audio={audio} />
           ) : dino && t.film ? (
-            <FilmScene episodeId={episode.id} dino={dino} timing={t} film={t.film} audio={audio} index={index} colors={colors} />
+            <FilmScene episodeId={episode.id} dino={dino} timing={t} film={t.film} audio={audio} index={index} colors={colors} pop={episode.se?.pop} />
+          ) : dino && isSeaEpisode(episode) ? (
+            <SeaBackdrop title={dino.name} />
           ) : dino && has3D(dino.kind) ? (
             <Dino3DScene episodeId={episode.id} dino={dino} timing={t} audio={audio} index={index} colors={colors} />
           ) : dino ? (
@@ -67,7 +73,7 @@ export const DinoIntro: React.FC<DinoIntroProps> = ({ episode, scenes, audio }) 
           </Sequence>
         );
       })}
-      {audio.bgm ? <Audio src={staticFile(BGM_FILE)} loop volume={bgmVolume} /> : null}
+      {audio.bgm ? <Audio src={staticFile(episode.bgm ?? BGM_FILE)} loop volume={bgmVolume} /> : null}
     </AbsoluteFill>
   );
 };

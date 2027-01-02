@@ -4,7 +4,7 @@ import { INK } from "../components/Background";
 import { fontFamily } from "../components/font";
 import { Pill, StickerText, TITLE_COLORS } from "../components/Sticker";
 import { episode1 } from "../data/episode1";
-import type { DinoKind } from "../data/types";
+import type { CuteKind } from "../data/types";
 import { Host } from "./Host";
 import { COUNT_SECONDS, type CryCue, type QuestionTiming, type QuizTiming, type QuizVoices } from "./timeline";
 import type { Question, Quiz } from "./types";
@@ -13,7 +13,7 @@ export type QuizProps = { quiz: Quiz; timing: QuizTiming; voices: QuizVoices };
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ease = { ...clamp, easing: Easing.inOut(Easing.cubic) };
-const infoOf = (kind: DinoKind) => episode1.dinos.find((d) => d.kind === kind)!;
+const infoOf = (kind: CuteKind) => episode1.dinos.find((d) => d.kind === kind)!;
 
 /** しげみのまんなか（scripts/draw-quiz-forest.mjs の絵の中の場所） */
 const THICKET = { x: 1130, y: 590 };
@@ -24,11 +24,11 @@ const BGM = { normal: 0.2, voice: 0.085, off: 0 };
 
 /** 「だい1わ」のリアルな恐竜の映像。cry は、映像の中で鳴きはじめるフレーム */
 const film = (name: string) => staticFile(`film/episode1/${name}.mp4`);
-const FILM_CRY: Record<DinoKind, number> = { trex: 204, triceratops: 190, brachiosaurus: 208, stegosaurus: 190, pteranodon: 138 };
+const FILM_CRY: Record<CuteKind, number> = { trex: 204, triceratops: 190, brachiosaurus: 208, stegosaurus: 190, pteranodon: 138 };
 /** 映像の音（足音と森の音）の大きさ */
 const FILM_VOLUME = 0.5;
 /** ティラノサウルスの声は、もう映像の音に入っている */
-const CRY_IN_FILM: DinoKind[] = ["trex"];
+const CRY_IN_FILM: CuteKind[] = ["trex"];
 /** 夕方の映像を、おわりの場面の長さに合わせてゆっくり流す。ティラノサウルスが口をあける所が、みんなで鳴く所に合う */
 const ENDING = { rate: 0.7, roar: 258 };
 
@@ -109,7 +109,7 @@ const Clock: React.FC<{ t: number; fps: number; small: boolean }> = ({ t, fps, s
   );
 };
 
-const Card: React.FC<{ kind: DinoKind; number: number; w: number; scale: number; bounce: number }> = ({ kind, number, w, scale, bounce }) => {
+const Card: React.FC<{ kind: CuteKind; number: number; w: number; scale: number; bounce: number }> = ({ kind, number, w, scale, bounce }) => {
   const pic = w - 16;
   return (
     <div style={{ width: w, transform: `translateY(${-bounce * 16}px) scale(${scale})`, background: "#fff", border: `8px solid ${INK}`, borderRadius: 40, boxShadow: `0 12px 0 ${INK}`, position: "relative", overflow: "hidden", boxSizing: "border-box", fontFamily, fontWeight: 800, color: INK, textAlign: "center" }}>

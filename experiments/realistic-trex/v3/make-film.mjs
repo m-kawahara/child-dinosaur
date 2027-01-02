@@ -34,7 +34,7 @@ const load = async (kind) => {
 };
 const kinds = castOf(dino, episode), loaded = await Promise.all(kinds.map(load));
 loaded[0].cast = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
-const film = filmOf(episode, dino)(loaded[0], filmBeats(timing)), { steps = [], scrape = [], whoosh = [], flaps = [], roars = [] } = film.sounds;
+const film = filmOf(episode, dino)(loaded[0], filmBeats(timing)), { steps = [], scrape = [], whoosh = [], flaps = [], roars = [], swish = [], growl = [], bubbles = [] } = film.sounds;
 
 const track = soundTrack(film.seconds);
 for (const [times, gain] of steps) for (const t of times) if (t >= 0 && t < film.seconds) track.footstep(t, gain);
@@ -52,7 +52,12 @@ if (roars.length > 0) {
   const cry = readWav(join(root, "public", "cries", "trex.wav"));
   for (const t of roars) track.roar(t, cry);
 }
-track.forest();
+// 海の中（だい3わ）：ひれや しっぽが水をおす音、うなり声、あわ
+for (const [t, gain, sec] of swish) track.swish(t, gain, sec);
+for (const [t, gain, voice] of growl) track.growl(t, gain, voice);
+for (const [t, n, hz] of bubbles) for (let k = 0; k < n; k++) track.bubble(t + 0.1 * k, hz * (1 + 0.16 * ((k * 7) % 9)), 0.06);
+if (film.ocean) track.sea();
+else track.forest();
 const wav = `out/realistic-trex-v3/${episode}-${dino}.wav`, { peak } = track.write(join(root, wav));
 console.log(`${wav} ${film.seconds.toFixed(1)} 秒、いちばん大きい所 ${peak.toFixed(2)}`);
 encode({ frames: `v3-${episode}-${dino}-f`, total: Math.round(film.seconds * Number(fps)), fps: Number(fps), wav, out: `public/film/${episode}/${dino}.mp4` });

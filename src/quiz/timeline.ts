@@ -1,4 +1,4 @@
-import type { Cries, DinoKind } from "../data/types.ts";
+import type { Cries, CuteKind } from "../data/types.ts";
 import type { HostPose, Line, Quiz } from "./types.ts";
 
 /** 声の長さ（秒）と、口の形の移り変わり [[秒, "a" | "i" | "u" | "e" | "o" | ""], ...] */
@@ -6,7 +6,7 @@ export type QuizVoices = Record<string, { seconds: number; mouth: [number, strin
 
 /** from は動画の頭から数えたフレーム */
 export type LineCue = { key: string; line: Line; from: number; frames: number; hasVoice: boolean };
-export type CryCue = { kind: DinoKind; from: number; frames: number; /** 答えのあと、姿を見せて鳴く */ shown: boolean };
+export type CryCue = { kind: CuteKind; from: number; frames: number; /** 答えのあと、姿を見せて鳴く */ shown: boolean };
 export type PoseCue = { from: number; pose: HostPose };
 
 export type QuestionTiming = {
@@ -82,7 +82,7 @@ export const buildQuizTimeline = (quiz: Quiz, voices: QuizVoices, cryInfo: Cries
     t += frames + gap;
     return from;
   };
-  const cry = (kind: DinoKind, shown: boolean, gap: number) => {
+  const cry = (kind: CuteKind, shown: boolean, gap: number) => {
     const frames = Math.round((cryInfo[kind]?.seconds ?? 1.5) * fps);
     if (!shown) pose("listen");
     cries.push({ kind, from: t, frames, shown });

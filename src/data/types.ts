@@ -1,5 +1,9 @@
-export type DinoKind = "trex" | "triceratops" | "brachiosaurus" | "stegosaurus" | "pteranodon";
-export type DinoAction = "roar" | "headbutt" | "longneck" | "tailswing" | "fly";
+/** かわいい絵（3D と SVG）もある恐竜 */
+export type CuteKind = "trex" | "triceratops" | "brachiosaurus" | "stegosaurus" | "pteranodon";
+/** 海のは虫類。リアルな映像だけで、かわいい絵はない */
+export type SeaKind = "mosasaurus" | "plesiosaurus";
+export type DinoKind = CuteKind | SeaKind;
+export type DinoAction = "roar" | "headbutt" | "longneck" | "tailswing" | "fly" | "chomp";
 
 export type DinoEntry = {
   id: string;
@@ -63,6 +67,9 @@ export type Bout = {
   film?: string;
 };
 
+/** 大きさくらべの場面。labels は、恐竜ごとに出す文字と場所（画面の左上から、1920x1080 の px） */
+export type Meet = { narration: string; title: string; film: string; labels: { text: string; color: string; left: number; top: number }[] };
+
 export type Episode = {
   id: string;
   title: string;
@@ -72,13 +79,18 @@ export type Episode = {
   dinos: DinoEntry[];
   /** あれば、恐竜の紹介のあとに取組をする */
   bout?: Bout;
+  /** あれば、紹介のあとに、みんながならんで大きさをくらべる場面が入る（リアルな映像だけ） */
+  meet?: Meet;
+  /** この回だけの BGM と効果音（public の中の場所）。書かなければ、いつもの音（src/audio.ts） */
+  bgm?: string;
+  se?: { title?: string; pop?: string };
   /** title は大きく出す文字、subtitle はその下のひとこと */
   ending: { narration: string; title?: string; subtitle?: string; film?: string };
   /** リアルなサムネイルの絵（public の中の画像）。ないときは、かわいい絵のサムネイル */
   thumbnail?: string;
 };
 
-/** voice/<回>/durations.json のキー（"opening" / 恐竜の id / "<恐竜の id>-real" / "bout-<場面>" / "ending"） */
+/** voice/<回>/durations.json のキー（"opening" / 恐竜の id / "<恐竜の id>-real" / "bout-<場面>" / "meet" / "ending"） */
 export type VoiceDurations = Record<string, number>;
 
 /** 取組の中の1場面。from と voiceStart はシーンの頭から数える */

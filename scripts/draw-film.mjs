@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sceneTiming } from "../experiments/realistic-trex/v3/film.mjs";
 import { castOf } from "../experiments/realistic-trex/v3/group.js";
+import { isSea } from "../experiments/realistic-trex/v3/sea-films.js";
 import { BOUT_BEATS, boutVoiceKey } from "../src/data/timeline.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -46,9 +47,9 @@ const read = (path) => (existsSync(join(root, path)) ? JSON.parse(readFileSync(j
 if (!existsSync(join(root, "public", "cries", "cries.json"))) node("scripts/generate-cries.mjs");
 /** リアルな映像を使う場面（data に film の場所が書いてあるもの） */
 const EPISODE_PARTS = [
-  episode.thumbnail && "thumbnail", episode.opening.film && "opening", ...episode.dinos.map((d) => d.film && d.id), episode.bout?.film && "bout", episode.ending.film && "ending",
+  episode.thumbnail && "thumbnail", episode.opening.film && "opening", ...episode.dinos.map((d) => d.film && d.id), episode.bout?.film && "bout", episode.meet && "meet", episode.ending.film && "ending",
 ].filter(Boolean);
-const lines = ["opening", ...episode.dinos.map((d) => d.id), ...(episode.bout ? BOUT_BEATS.map(boutVoiceKey) : []), "ending"];
+const lines = ["opening", ...episode.dinos.map((d) => d.id), ...(episode.bout ? BOUT_BEATS.map(boutVoiceKey) : []), ...(episode.meet ? ["meet"] : []), "ending"];
 const silent = lines.filter((k) => !(k in read(`public/voice/${EPISODE}/durations.json`)));
 if (silent.length && !args["no-voice"]) stop(`ナレーションがまだありません（${silent.join("・")}）。先に npm run voice${EPISODE === "episode1" ? "" : ` -- --episode ${EPISODE}`} を実行してください（声の長さで、場面の長さが決まるため）`);
 for (const kind of new Set((typeof args.parts === "string" ? args.parts.split(",") : EPISODE_PARTS).flatMap((part) => castOf(part, EPISODE)))) {
@@ -114,7 +115,7 @@ for (let i = 0; !(await fetch(`${url}/v3.html`).then((r) => r.ok, () => false));
 
 /** ページを開いて、from から to の前までのコマを描く。返すのは、描けたコマの数と、1コマの秒数 */
 async function draw({ part, query }, from, to) {
-  const q = new URLSearchParams({ dino: part, film: EPISODE, scene: "forest", clip: "1", ...query, from, to });
+  const q = new URLSearchParams({ dino: part, film: EPISODE, scene: isSea(EPISODE) ? "ocean" : "forest", clip: "1", ...query, from, to });
   page = spawn(browser, [
     `--app=${url}/v3.html?${q}`, `--user-data-dir=${join(OUT, "browser")}`, "--no-first-run", "--no-default-browser-check", "--window-size=700,480", "--force_high_performance_gpu",
     // ほかの窓の下にかくれても、同じ速さで描きつづける

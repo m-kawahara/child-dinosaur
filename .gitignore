@@ -18,3 +18,5 @@ public/film/
 public/game/
 # クイズ動画の絵・音は npm run quiz:cards・quiz:forest・quiz:sounds で作り直せる
 public/quiz/
+# だい3わの BGM と効果音は npm run sea:sounds で作り直せる
+public/sea/

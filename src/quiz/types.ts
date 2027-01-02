@@ -1,4 +1,4 @@
-import type { DinoKind, VoiceSettings } from "../data/types";
+import type { CuteKind, VoiceSettings } from "../data/types";
 
 /** 司会のしぐさ */
 export type HostPose = "talk" | "listen" | "think" | "cheer" | "wave";
@@ -9,9 +9,9 @@ export type HostPose = "talk" | "listen" | "think" | "cheer" | "wave";
 export type Line = { text: string; say: string; pose?: HostPose };
 
 export type Question = {
-  answer: DinoKind;
+  answer: CuteKind;
   /** 画面にならべる順 */
-  choices: DinoKind[];
+  choices: CuteKind[];
   /** 鳴き声を聞かせる前 */
   ask: Line;
   /** もういちど聞かせる前 */

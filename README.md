@@ -11,12 +11,15 @@ npm run render      # だい1わ を out/episode1.mp4 に書き出す
 npm run thumbnail   # だい1わ のサムネイルを out/thumb1.png（1280x720）に書き出す
 npm run render:2    # だい2わ（おすもう）を out/episode2.mp4 に
 npm run thumbnail:2 # out/thumb2.png
+npm run render:3    # だい3わ（海の中）を out/episode3.mp4 に
+npm run thumbnail:3 # out/thumb3.png
 ```
 
 | 回 | データ | Studio の名前 |
 | --- | --- | --- |
 | だい1わ きょうりゅう だいしゅうごう！（5ひきの紹介） | `src/data/episode1.ts` | `episode1` / `thumbnail-episode1` |
 | だい2わ きょうりゅう おすもう たいかい！（ティラノサウルス vs トリケラトプス） | `src/data/episode2.ts` | `episode2` / `thumbnail-episode2` |
+| だい3わ うみの だいぼうけん！（プレシオサウルスとモササウルス） | `src/data/episode3.ts` | `episode3` / `thumbnail-episode3` |
 
 ## 声当てクイズの動画
 
@@ -159,7 +162,7 @@ npm run film               # 全部描いて、音と文字を重ね、書き出
 
 ### 海のは虫類（モササウルス・プレシオサウルス）
 
-海の中を泳ぐ、リアルな動画と写真です（まだ、どの回にも出てきません）。`npm run film` と同じく、GPU のある PC で実行します。
+海の中を泳ぐ、リアルな動画と写真です（だい3わ にも出てきます。下の「だい3わ（海の中）」）。`npm run film` と同じく、GPU のある PC で実行します。
 
 ```sh
 npm run sea                        # 2ひきとも。out/realistic-mosasaurus.mp4・out/realistic-plesiosaurus.mp4（8秒ずつ、音つき）
@@ -177,11 +180,32 @@ npm run sea -- --photo             # 写真。out/realistic-<名前>.png（2560x
 - どちらも恐竜ではなく、海にすんでいた「は虫類」。モササウルスは白亜紀の終わりごろ、プレシオサウルスはジュラ紀のはじめごろで、生きていた時代もちがう（ナレーションを書くときに注意）
 - 体の色と、モササウルスのうなり声は想像。背中が黒くおなかが白いのは、モササウルス類の化石に残っていた色素の研究をもとにした
 
+### だい3わ（海の中）
+
+「もぐる → プレシオサウルス → モササウルス → 大きさくらべ → またね」の、およそ1分半の回です。どの場面もリアルな映像で、かわいい絵はありません（映像がまだない所は、青い海の絵に文字だけが出ます）。
+
+```sh
+npm run sea:sounds   # BGM と効果音（数秒。全部プログラムで合成。素材サイトのクレジットは要らない）
+npm run voice:3      # ナレーション（VOICEVOX を起動しておく）
+npm run film:3       # 全部描いて、out/episode3-realistic.mp4 と out/episode3-realistic-thumb.png に書き出す
+```
+
+| どこを変える | ファイル |
+| --- | --- |
+| ナレーション・題名・大きさくらべの文字（`meet`） | `src/data/episode3.ts` |
+| 場面の時間（見せ場の長さ・口をとじる時刻など） | `src/data/timeline.ts` の `FILMS` |
+| 泳ぎ・カメラ・魚・水の音 | `experiments/realistic-trex/v3/sea-films.js` |
+| BGM・効果音 | `scripts/generate-sea-sounds.mjs` |
+| 大きさくらべの画面 | `src/scenes/MeetScene.tsx` |
+
+- ナレーションは画面に出ないので、漢字まじりで書く。ひらがなの「はが」「はちゅうるい」は、VOICEVOX が「わが」「わちゅうるい」と読んでしまう
+- なき声は、どちらも想像で作ったもの。映像の音に入っている
+
 ## ナレーション（VOICEVOX）
 
 1. [VOICEVOX](https://voicevox.hiroshiba.jp/) を入れて起動する
 2. `npm run voice` を実行すると `public/voice/episode1/*.wav` と `durations.json` ができる
-   - だい2わ は `npm run voice:2`（`npm run voice -- --episode episode2` と同じ）。声は回ごとのフォルダ `public/voice/<回>/` に分かれる
+   - だい2わ は `npm run voice:2`（`npm run voice -- --episode episode2` と同じ）、だい3わ は `npm run voice:3`。声は回ごとのフォルダ `public/voice/<回>/` に分かれる
    - 話者の一覧：`npm run voice -- --list`
    - 話者と速さは `src/data/<回>.ts` の `voice` に書く（クレジットの文字もここ）
    - ためしに別の声で聞く：`npm run voice -- --speaker 8`

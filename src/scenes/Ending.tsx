@@ -5,8 +5,9 @@ import { cryAt } from "../animation/cry";
 import { blinkAt } from "../animation/walk";
 import { CRY_VOLUME, cryFile, voiceFile } from "../audio";
 import { Background, backgroundTransform } from "../components/Background";
+import { SeaBackdrop } from "../components/SeaBackdrop";
 import { Pill, StickerText } from "../components/Sticker";
-import { ACTION_FRAMES, CRY_IN_FILM, ENDING_ACTION_GAP, endingFirstAction } from "../data/timeline";
+import { ACTION_FRAMES, CRY_IN_FILM, ENDING_ACTION_GAP, endingFirstAction, isSeaEpisode } from "../data/timeline";
 import type { AudioAvailability, DinoEntry, Episode, SceneTiming } from "../data/types";
 import { type Dino3DItem, Dinos3D } from "../three/Dino3D";
 import { modelOf } from "../three/models";
@@ -64,7 +65,7 @@ const Goodbye: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAva
 // 並んだ恐竜が、左から順番に自分のアクションをして「またね」。
 // なき声があるときは、ナレーションが終わってから、1ぴきずつ鳴く（最後は空のプテラノドン）
 export const Ending: React.FC<{ episode: Episode; timing: SceneTiming; audio: AudioAvailability }> = ({ episode, timing, audio }) => {
-  const { slots, flyers } = lineup(episode.dinos);
+  const { slots, flyers } = isSeaEpisode(episode) ? { slots: [], flyers: episode.dinos } : lineup(episode.dinos);
   const withCries = episode.dinos.some((d) => audio.cries[d.kind]);
   const first = endingFirstAction(timing, withCries);
   // 鳴く順番（歩く恐竜が左から、そのあと空の恐竜）
@@ -72,7 +73,7 @@ export const Ending: React.FC<{ episode: Episode; timing: SceneTiming; audio: Au
   const startOf = (d: DinoEntry) => timing.group?.acts.find((a) => a.id === d.id)?.from ?? first + order.indexOf(d) * ENDING_ACTION_GAP;
   return (
     <>
-      {timing.group ? <GroupFilm file={episode.ending.film!} /> : <Goodbye episode={episode} timing={timing} audio={audio} startOf={startOf} />}
+      {timing.group ? <GroupFilm file={episode.ending.film!} /> : isSeaEpisode(episode) ? <SeaBackdrop /> : <Goodbye episode={episode} timing={timing} audio={audio} startOf={startOf} />}
       <div style={{ position: "absolute", top: 90, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 40 }}>
         <StickerText text={episode.ending.title ?? "またね！"} size={250} delay={5} letterSpacing={10} />
         {episode.ending.subtitle ? (
