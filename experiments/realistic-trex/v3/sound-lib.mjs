@@ -65,6 +65,31 @@ export function soundTrack(seconds) {
       add(0, bug(4300, 7.1, 0.0035, 0), 1);
       add(0, bug(5150, 5.3, 0.0025, 2), 1);
     },
+    /** 海の中：こもった低い水の音と、ときどき上がるあわ */
+    sea() {
+      const deep = low(low(make(seconds, () => noise()), 160), 240), flow = low(make(seconds, () => noise()), 700);
+      add(0, Float32Array.from(deep, (v, i) => v * (0.8 + 0.35 * Math.sin((TAU * 0.16 * i) / SR))), 1.5);
+      add(0, Float32Array.from(flow, (v, i) => v * (0.5 + 0.5 * Math.sin((TAU * 0.23 * i) / SR + 1)) ** 2), 0.12);
+      for (let t = 0.6; t < seconds - 0.6; t += 0.9 + 1.3 * Math.abs(noise())) for (let k = 0; k < 5; k++) this.bubble(t + 0.07 * k + 0.05 * Math.abs(noise()), 380 + 520 * Math.abs(noise()), 0.045);
+    },
+    /** あわ：上がりながら高くなる、小さな「ぽこっ」 */
+    bubble(at, hz, gain) {
+      add(at, make(0.13, (t) => Math.sin(TAU * hz * (t + 2.6 * t * t)) * Math.exp(-34 * t) * Math.min(1, t * 400)), gain);
+    },
+    /** ひれや しっぽが、水をおす音 */
+    swish(at, gain, sec = 1.1) {
+      add(at, low(low(make(sec, (t) => noise() * Math.sin((Math.PI * t) / sec) ** 2), 420), 600), gain);
+    },
+    /** 海の中にひびく、低いうなり声（想像の声） */
+    growl(at, gain, { hz = 52, sec = 2 } = {}) {
+      const voice = make(sec, (t) => {
+        const k = Math.sin(Math.PI * Math.min(1, t / sec)) ** 0.7, p = TAU * hz * (t - 0.09 * t * t) + 0.5 * Math.sin(TAU * 5 * t);
+        return k * (0.6 + 0.4 * Math.sin(TAU * 21 * t)) * (Math.sin(p) + 0.6 * Math.sin(2 * p + 0.4) + 0.42 * Math.sin(3 * p + 1) + 0.25 * Math.sin(5 * p));
+      });
+      add(at, low(voice, 520), gain);
+      add(at + 0.28, low(voice, 300), 0.35 * gain);
+      add(at + 0.6, low(voice, 240), 0.2 * gain);
+    },
     /** まとめて、大きすぎる所をなめらかに丸めて書き出す。返すのは、たしかめ用の大きさ */
     write(path) {
       let peak = 0;

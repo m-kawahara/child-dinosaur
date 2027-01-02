@@ -51,7 +51,7 @@ createServer(async (req, res) => {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       // v3 の途中の絵は専用のフォルダへ、動画のコマ（v3-f0001 など）はその中の frames へ
-      const dir = /^v3-(episode\d+-[a-z]+-)?f\d+$/.test(name) ? join(v3Dir, "frames") : name.startsWith("v3-") ? v3Dir : outDir;
+      const dir = /^v3-(episode\d+-)?([a-z]+-)?f\d+$/.test(name) ? join(v3Dir, "frames") : name.startsWith("v3-") ? v3Dir : outDir;
       await mkdir(dir, { recursive: true });
       const file = join(dir, `${name}.${req.headers["content-type"] === "image/jpeg" ? "jpg" : "png"}`);
       await writeFile(file, Buffer.concat(chunks));

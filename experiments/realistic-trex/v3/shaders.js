@@ -31,8 +31,31 @@ uniform vec2 uGoboShift;   // 木もれ日の模様をずらす量
 uniform vec2 uCanopy;      // こずえの影の強さ：空き地のまん中, 林の中（0 なら影なし）
 uniform vec2 uOpen;        // 空き地の広さ：ここまで日なた, ここから林の中
 uniform vec2 uSoft;        // 重ねる回数が少ないとき、影の輪郭が線に見えないようにぼかす広さ：空の影（m）, 照り返し（角度）
+uniform vec4 uWater;       // 海の中：水面の高さ（0 なら陸の上）, 秒, 水面のゆれの光の強さ, 光のすじの強さ
+uniform vec3 uAbsorb;      // 水が光をすう強さ（赤・緑・青、1 m あたり）
+uniform vec3 uDeep;        // 水の色：下を見たとき
+uniform vec3 uShallow;     // 水の色：上を見たとき
+/** 水面の波が集めた、あみの目のような光（平均はおよそ 1） */
+float caustic(vec2 x, float t) {
+  vec2 p = mod(x * 6.28318, 6.28318) - 250.0, i = p;
+  float c = 1.0;
+  for (int n = 0; n < 4; n++) {
+    float a = t * (1.0 - 3.5 / float(n + 1));
+    i = p + vec2(cos(a - i.x) + sin(a + i.y), sin(a - i.y) + cos(a + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + a) / 0.005), p.y / (cos(i.y + a) / 0.005)));
+  }
+  c = 1.17 - pow(c / 4.0, 1.4);
+  return pow(abs(c), 8.0);
+}
+vec2 waterUv(vec3 p) { return p.xz - uSunDir.xz * ((p.y - uWater.x) / uSunDir.y); }
+/** 水の中を見たときの、水そのものの明るさ */
+vec3 waterColor(vec3 d) {
+  float s = max(dot(d, uSunMean), 0.0);
+  return mix(uDeep, uShallow, smoothstep(-0.55, 0.95, d.y)) * (1.0 + 0.9 * pow(s, 4.0)) + uShallow * 0.8 * pow(s, 24.0);
+}
 /** こずえのすき間からさす光のまだら。林の中は暗く、空き地はほとんど日なた */
 float canopy(vec3 p) {
+  if (uWater.x > 0.0) return mix(1.0, 0.35 + 1.5 * min(caustic(waterUv(p) * 0.21, uWater.y * 0.6), 3.0), uWater.z); // 海の中では、ゆれる水面の光
   if (uCanopy.y <= 0.0) return 1.0;
   vec2 q = p.xz - uSunDir.xz * ((p.y - 16.0) / uSunDir.y) + uGoboShift;
   float n = texture(uGobo, q * 0.021).g * 0.6 + texture(uGobo, q * 0.083 + 0.4).b * 0.4;
@@ -92,6 +115,16 @@ vec3 haze(vec3 c, vec3 p) {
   vec3 d = p - uCam;
   float D = length(d);
   d /= D;
+  if (uWater.x > 0.0) {
+    // 水は赤い光から先にすう。光のすじは、見ている向きのとちゅうの1点で、水面の模様をしらべる（重ねると、なめらかになる）
+    vec3 T = exp(-uAbsorb * D);
+    vec3 q = uCam + d * min(-log(1.0 - uFog.w * 0.95) / 0.075, D);
+    float vis = lookup(uSunMap, uSunMat, q), m = max(dot(d, uSunMean), 0.0);
+    vec2 w = waterUv(q);
+    float ray = smoothstep(0.46, 0.66, texture(uGobo, w * 0.045 + vec2(0.004, 0.002) * uWater.y).g * 0.65 + texture(uGobo, w * 0.13 - vec2(0.006, 0.003) * uWater.y).b * 0.35);
+    vec3 glow = waterColor(d) * mix(0.78, 1.0, vis) + uShallow * uWater.w * ray * vis * (0.25 + 1.5 * m * m) * smoothstep(-8.0, uWater.x, q.y);
+    return c * T + (1.0 - T) * glow;
+  }
   float y = max(0.5 * (p.y + uCam.y), 0.0);
   float b = uFog.x * exp(-y * uFog.y);
   float T = exp(-b * D);
