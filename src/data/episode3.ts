@@ -2,17 +2,23 @@ import type { Episode } from "./types";
 
 // 3本目：うみの だいぼうけん！（モササウルスとプレシオサウルス）
 // ナレーションを変えたら `npm run voice:3` で音声を作り直して、`npm run film:3` で映像も描き直す。
-// narration は画面に出ないので、VOICEVOX が正しく読めるように漢字もまぜる（「はが」は「わが」、「はちゅうるい」は「わちゅうるい」と読まれてしまう）。
+// 声に出す文は episode3.voice.ts。ここの narration は、声がまだないときに、場面の長さを見積もるのに使う
 // 2ひきは恐竜ではなく、海にすんでいた「は虫類」。生きていた時代もちがう（プレシオサウルスはジュラ紀のはじめ、モササウルスは白亜紀の終わり）
 export const episode3: Episode = {
   id: "episode3",
   title: "うみの だいぼうけん！",
   thumbnail: "film/episode3/thumbnail.jpg",
-  voice: { speaker: 3, speed: 0.95, credit: "VOICEVOX:ずんだもん" },
+  voice: {
+    engine: "irodori",
+    ref: "scripts/irodori/voices/oneesan.flac",
+    style: "子ども向け番組のお姉さんのような、表情豊かで親しみやすい語り。抑揚を大きく、一語ずつはっきりと話す。",
+    seed: 1,
+    credit: "ナレーション：Irodori-TTS（AI音声）",
+  },
   bgm: "sea/bgm.wav",
   se: { title: "sea/kira.wav", pop: "sea/pop.wav" },
   opening: {
-    narration: "海の 大冒険！ 今日は 海に もぐって、大昔の 生き物に 会いに 行くよ。",
+    narration: "うみの、だいぼうけん！今日は海にもぐって、大昔の生き物に会いに行くよ。どんな子が、いるのかな？",
     subtitle: "おおむかしの うみへ しゅっぱつ！",
     film: "film/episode3/opening.mp4",
   },
@@ -26,7 +32,7 @@ export const episode3: Episode = {
       accent: "#d8f5e6",
       action: "chomp",
       film: "film/episode3/plesiosaurus.mp4",
-      narration: "さいしょは プレシオサウルス！ 首が とっても 長いね。よっつの 大きな ヒレを パタパタ 動かして、鳥みたいに 泳ぐよ。",
+      narration: "わあ、ながーいくび！プレシオサウルスだよ。四まいの大きなヒレを、パタパタ、パタパタ。まるで、海の中を飛んでいるみたいだね。",
     },
     {
       id: "mosasaurus",
@@ -37,12 +43,12 @@ export const episode3: Episode = {
       accent: "#dbe9ff",
       action: "chomp",
       film: "film/episode3/mosasaurus.mp4",
-      narration: "つぎは モササウルス！ 大きな 口に、するどい 歯が ずらり。長い しっぽを 振って、ぐいぐい 泳ぐ、海の 王さまだよ。",
+      narration: "おや？大きな影が、近づいてくるよ。モササウルスだ！大きな口に、するどい歯がずらり。ながいしっぽで、ぐいぐい泳ぐ、海の王さまだよ！",
     },
   ],
   meet: {
     title: "おおきさくらべ",
-    narration: "並んでみると、モササウルスは こんなに 大きい！ 本当は、別々の 時代に いたんだけど、今日は 特別だよ。",
+    narration: "ならんでみると、モササウルスはこーんなに大きい！ほんとうは、べつべつの時代にいたんだけど、今日は、とくべつだよ。",
     film: "film/episode3/meet.mp4",
     labels: [
       { text: "プレシオサウルス やく3.5メートル", color: "#4fb3a5", left: 640, top: 196 },
@@ -50,7 +56,7 @@ export const episode3: Episode = {
     ],
   },
   ending: {
-    narration: "ふたりは 恐竜じゃなくて、海に すんでいた 爬虫類の 仲間なんだ。また 海で 会おうね。ばいばーい！",
+    narration: "じつはね、ふたりは恐竜じゃなくて、海にすんでいた、爬虫類のなかまなんだ。また海で会おうね。ばいばーい！",
     title: "またね！",
     subtitle: "また うみで あおうね",
     film: "film/episode3/ending.mp4",

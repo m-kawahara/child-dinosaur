@@ -1,4 +1,4 @@
-import type { CuteKind, VoiceSettings } from "../data/types";
+import type { CuteKind, VoicevoxSettings } from "../data/types";
 
 /** 司会のしぐさ */
 export type HostPose = "talk" | "listen" | "think" | "cheer" | "wave";
@@ -31,7 +31,7 @@ export type Quiz = {
   id: string;
   title: string;
   subtitle: string;
-  voice: VoiceSettings;
+  voice: VoicevoxSettings;
   intro: Line[];
   questions: Question[];
   outro: Line[];
