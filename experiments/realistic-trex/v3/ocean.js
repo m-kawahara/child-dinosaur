@@ -128,9 +128,9 @@ function fishGeometry() {
 
 /**
  * 海を作る。surface は水面の高さ、center はつぶを散らす中心、schools は魚の群れ { at(t): [x, y, z], heading(t), n, size, spread }、
- * keep は岩を置かない所 [x, z, 半径]。返すのは、時刻を進める関数
+ * keep は岩を置かない所 [x, z, 半径]、rockDetail は岩の細かさ（小さくすると、GPU のない機械で速い）。返すのは、時刻を進める関数
  */
-export function buildOcean(engine, tex, { seed = 3, surface = 15, center = [0, 5, 0], specks = 2600, room = 12, schools = [], keep = [], absorb = [0.085, 0.03, 0.023], rocks = 46 } = {}) {
+export function buildOcean(engine, tex, { seed = 3, surface = 15, center = [0, 5, 0], specks = 2600, room = 12, schools = [], keep = [], absorb = [0.085, 0.03, 0.023], rocks = 46, rockDetail = 13 } = {}) {
   const { u, scene } = engine, r = rng(seed);
   u.uWater.value.set(surface, 0, 0.9, 3.2);
   u.uAbsorb.value.set(...absorb);
@@ -163,7 +163,7 @@ export function buildOcean(engine, tex, { seed = 3, surface = 15, center = [0, 5
   // 岩：でこぼこにした玉を、かたまりで置く
   const tints = (n, f) => new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => f(Math.floor(i / 4), i % 4)), 4);
   for (let k = 0; k < 3; k++) {
-    const g = new THREE.IcosahedronGeometry(1, 13), p = g.attributes.position, s = k * 7.3;
+    const g = new THREE.IcosahedronGeometry(1, rockDetail), p = g.attributes.position, s = k * 7.3;
     for (let i = 0; i < p.count; i++) {
       const v = V(p.getX(i), p.getY(i), p.getZ(i)), n = Math.sin(v.x * 2.3 + s) * Math.sin(v.y * 2.9 + 1 + s) * Math.sin(v.z * 2.6 + 2), m = Math.sin(v.x * 6.1 + 2 * v.y + s) * Math.sin(v.z * 7 + 3 * v.x), o = Math.sin(v.x * 15 + 5 * v.z + s) * Math.sin(v.y * 17 + 4 * v.x);
       v.multiplyScalar(1 + 0.42 * n + 0.13 * m + 0.035 * o);

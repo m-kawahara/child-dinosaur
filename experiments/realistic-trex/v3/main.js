@@ -394,7 +394,7 @@ async function main() {
       const shots = (q.get("world") ?? q.get("views") ?? "hero").split(",").map((n) => n.split("@")[0]);
       buildWorld(engine, tex, { seed: num("seed", 5), views: [...new Set(shots)].map((n) => shotView(SHOTS[n])), feet: photoFeet(trex), press: 4, wide: room.wide, tall: room.tall });
     }
-  } else if (ocean) sea = buildOcean(engine, tex, clip.ocean);
+  } else if (ocean) sea = buildOcean(engine, tex, { ...clip.ocean, ...(q.has("rock") && { rockDetail: num("rock") }) });
   else engine.scene.add(plainFloor(engine));
   engine.updateCube(V(3.8, 4, 0), cubeMaterial(engine));
 
