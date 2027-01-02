@@ -157,6 +157,26 @@ npm run film               # 全部描いて、音と文字を重ね、書き出
 3. ブラウザで開いて、コマを描く：`http://localhost:5178/v3.html?dino=triceratops&film=episode1&scene=forest&clip=1&spp=30&w=1920&h=1080`（`from=` と `to=` で、一部だけ描き直せる）
 4. 音をつけてまとめる：`node experiments/realistic-trex/v3/make-film.mjs episode1 triceratops`（`thumbnail` は、絵を `public/film/episode1/thumbnail.jpg` に入れるだけ。文字は `npm run thumbnail` で重ねる）
 
+### 海のは虫類（モササウルス・プレシオサウルス）
+
+海の中を泳ぐ、リアルな動画と写真です（まだ、どの回にも出てきません）。`npm run film` と同じく、GPU のある PC で実行します。
+
+```sh
+npm run sea                        # 2ひきとも。out/realistic-mosasaurus.mp4・out/realistic-plesiosaurus.mp4（8秒ずつ、音つき）
+npm run sea -- --dino=mosasaurus   # 1ぴきだけ
+npm run sea -- --photo             # 写真。out/realistic-<名前>.png（2560x1440）
+```
+
+| どこを変える | ファイル（`experiments/realistic-trex/v3/`） |
+| --- | --- |
+| 形・色・骨（変えたら `node experiments/realistic-trex/v3/build.mjs --dino=mosasaurus`） | `mosasaurus.mjs`・`plesiosaurus.mjs`（ひれなど、いっしょに使う部品は `marine.mjs`） |
+| 泳ぎ方・カメラ・魚の群れの場所 | `sea-clips.js` |
+| 海の光・水の色・海底・水面・魚 | `ocean.js`（水の中の見え方は `shaders.js` の `uWater`） |
+| 音・写真のカメラ | `scripts/draw-sea.mjs` |
+
+- どちらも恐竜ではなく、海にすんでいた「は虫類」。モササウルスは白亜紀の終わりごろ、プレシオサウルスはジュラ紀のはじめごろで、生きていた時代もちがう（ナレーションを書くときに注意）
+- 体の色と、モササウルスのうなり声は想像。背中が黒くおなかが白いのは、モササウルス類の化石に残っていた色素の研究をもとにした
+
 ## ナレーション（VOICEVOX）
 
 1. [VOICEVOX](https://voicevox.hiroshiba.jp/) を入れて起動する

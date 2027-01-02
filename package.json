@@ -22,6 +22,7 @@
     "quiz:voice": "node scripts/generate-quiz-voice.mjs",
     "film": "node scripts/draw-film.mjs",
     "film:2": "node scripts/draw-film.mjs --episode=episode2",
+    "sea": "node scripts/draw-sea.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
